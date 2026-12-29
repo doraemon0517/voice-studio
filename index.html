@@ -1094,10 +1094,30 @@
       }
       .card-header {
         padding: 10px 12px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .card-header .card-title-group {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
         gap: 6px;
       }
-      .section-name-input {
+      .card-header .footer-right {
+        width: auto;
+        flex-shrink: 0;
+        justify-content: flex-end;
+      }
+      #leftEditorCard .section-name-input {
+        flex: 1 0 100%;
+        width: 100%;
+        order: 3;
         font-size: 16px;
+        padding: 4px 6px;
+        background: #f7f9fc;
+        border-color: var(--border);
+      }
+      #aiStatusLabel {
+        white-space: nowrap;
       }
       textarea.editor-area {
         font-size: 16px;
@@ -1118,20 +1138,27 @@
         padding: 10px 12px;
         gap: 8px;
       }
-      .footer-left, .footer-right {
+      .card-footer .footer-left,
+      .card-footer .footer-right {
         width: 100%;
         justify-content: space-between;
       }
       .mic-btn {
-        flex: 1;
+        flex: 1 0 100%;
+        width: 100%;
         justify-content: center;
-        height: 40px;
-        font-size: 14px;
+        height: 42px;
+        font-size: 14.5px;
+        white-space: nowrap;
+      }
+      #voiceModeSelect {
+        flex: 1;
+        min-width: 0;
       }
       #polishNowBtn {
         width: 100%;
-        height: 38px;
-        font-size: 14px;
+        height: 40px;
+        font-size: 14.5px;
       }
       .quick-prompt-bar {
         padding: 8px 10px;
