@@ -2198,71 +2198,97 @@
       }, 2200);
     }
 
-    // Voice Input: Mode 1 = Gemini Native Audio Recording, Mode 2 = Browser Web Speech API
+    // Voice Input: Mode 1 = Gemini Native Audio Recording (16kHz WAV, 100% iOS/Android/Desktop compatible), Mode 2 = Browser Web Speech API
     const voiceModeSelect = document.getElementById('voiceModeSelect');
     const uploadAudioBtn = document.getElementById('uploadAudioBtn');
     const uploadAudioFile = document.getElementById('uploadAudioFile');
     let sharedMicStream = null;
-    let mediaRecorder = null;
-    let audioChunks = [];
+    let wavAudioCtx = null;
+    let wavSourceNode = null;
+    let wavProcessorNode = null;
+    let wavPcmChunks = [];
+    let wavSampleRate = 48000;
+    let recordingTargetSec = null;
     let recordTimer = null;
     let recordSeconds = 0;
-    let audioCtx = null;
-    let voiceMonitorRaf = null;
     let hasDetectedSpeech = false;
-    let maxRms = 0;
     let voicedFrameCount = 0;
     let recordStartTime = 0;
 
-    function startSpeechMonitor(stream) {
-      stopSpeechMonitor();
-      hasDetectedSpeech = false;
-      maxRms = 0;
-      voicedFrameCount = 0;
-      recordStartTime = Date.now();
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) {
-          hasDetectedSpeech = true; // fallback if AudioContext unavailable
-          return;
-        }
-        audioCtx = new AudioCtx();
-        const source = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 1024;
-        source.connect(analyser);
-        const data = new Float32Array(analyser.fftSize);
-
-        const check = () => {
-          if (!isRecording) return;
-          analyser.getFloatTimeDomainData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-          const rms = Math.sqrt(sum / data.length);
-          if (rms > maxRms) maxRms = rms;
-          if (rms > 0.015) {
-            voicedFrameCount++;
-            if (voicedFrameCount >= 4 && !hasDetectedSpeech) {
-              hasDetectedSpeech = true;
-              voiceInterimText.textContent = '已检测到语音，正在高清录音（说完点「停止并转写」）...';
-            }
-          }
-          voiceMonitorRaf = requestAnimationFrame(check);
-        };
-        voiceMonitorRaf = requestAnimationFrame(check);
-      } catch (e) {
-        hasDetectedSpeech = true;
+    function downsampleAndEncodeWav(chunks, inputSampleRate, targetSampleRate = 16000) {
+      let totalLength = 0;
+      for (const c of chunks) totalLength += c.length;
+      const merged = new Float32Array(totalLength);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
       }
+
+      let samples = merged;
+      let outRate = inputSampleRate;
+      if (inputSampleRate > targetSampleRate) {
+        const ratio = inputSampleRate / targetSampleRate;
+        const newLen = Math.round(merged.length / ratio);
+        samples = new Float32Array(newLen);
+        let offsetResult = 0;
+        let offsetBuffer = 0;
+        while (offsetResult < newLen) {
+          const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+          let accum = 0, count = 0;
+          for (let i = offsetBuffer; i < nextOffsetBuffer && i < merged.length; i++) {
+            accum += merged[i];
+            count++;
+          }
+          samples[offsetResult] = count > 0 ? accum / count : 0;
+          offsetResult++;
+          offsetBuffer = nextOffsetBuffer;
+        }
+        outRate = targetSampleRate;
+      }
+
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      const writeStr = (pos, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, outRate, true);
+      view.setUint32(28, outRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+      let p = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(p, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        p += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
     }
 
-    function stopSpeechMonitor() {
-      if (voiceMonitorRaf) {
-        cancelAnimationFrame(voiceMonitorRaf);
-        voiceMonitorRaf = null;
-      }
-      if (audioCtx) {
-        try { audioCtx.close(); } catch (e) {}
-        audioCtx = null;
+    async function convertFileToWavIfNeeded(file) {
+      const t = (file.type || '').toLowerCase();
+      const supported = ['audio/wav', 'audio/mp3', 'audio/mpeg', 'audio/aac', 'audio/ogg', 'audio/flac', 'audio/aiff'];
+      if (supported.includes(t)) return { blob: file, mime: t };
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const arrBuf = await file.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrBuf);
+        const ch0 = decoded.getChannelData(0);
+        const wavBlob = downsampleAndEncodeWav([ch0], decoded.sampleRate, 16000);
+        try { ctx.close(); } catch (e) {}
+        return { blob: wavBlob, mime: 'audio/wav' };
+      } catch (e) {
+        return { blob: file, mime: t || 'audio/mp4' };
       }
     }
 
@@ -2314,7 +2340,7 @@
 
     async function transcribeAudioWithGemini(blob, mimeType, lockedSec = null) {
       if (!apiConfig.apiKey || !apiConfig.apiKey.trim() || apiConfig.provider !== 'gemini') {
-        showToast('请先在右上角配置 Google Gemini API Key，才能使用 Gemini 高精度录音转写');
+        showToast('请先在设置中配置 Google Gemini API Key，才能使用 Gemini 高精度录音转写');
         return;
       }
       const sec = lockedSec || getActiveSection();
@@ -2322,7 +2348,7 @@
       voiceInterimText.textContent = 'Gemini 正在高精度转写你的录音（结合专属词典）...';
       try {
         const base64Audio = await blobToBase64(blob);
-        const cleanMime = (mimeType || 'audio/webm').split(';')[0];
+        const cleanMime = (mimeType || 'audio/wav').split(';')[0];
         const model = encodeURIComponent(apiConfig.model || 'gemini-3.5-flash-lite');
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiConfig.apiKey.trim())}`;
         const glossary = (apiConfig.glossary || DEFAULT_GLOSSARY).trim();
@@ -2343,7 +2369,7 @@
         });
         if (!resp.ok) {
           const errText = await resp.text();
-          throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 160)}`);
+          throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 180)}`);
         }
         const json = await resp.json();
         const text = (json?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
@@ -2372,49 +2398,61 @@
           }
         }
       } catch (err) {
-        voiceBanner.classList.remove('active');
+        voiceInterimText.textContent = `转写失败：${err.message}`;
         showToast(`录音转写失败：${err.message}`);
       }
     }
 
     async function startGeminiRecording() {
       if (!apiConfig.apiKey || !apiConfig.apiKey.trim() || apiConfig.provider !== 'gemini') {
-        showToast('请先在右上角配置 Gemini API Key，或切换为「浏览器实时上屏」');
+        showToast('请先在设置中配置 Gemini API Key，或切换为「浏览器实时上屏」');
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast('当前环境不支持麦克风录音，建议使用 Chrome / Edge 打开，或使用「📎 传录音」');
+        showToast('当前环境不支持麦克风录音，建议使用 Safari / Chrome 打开，或使用「📎 传录音」');
         return;
       }
       try {
-        const recordingSec = getActiveSection();
+        recordingTargetSec = getActiveSection();
         const stream = await getOrReuseMicStream();
-        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-          ? 'audio/webm;codecs=opus'
-          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-        audioChunks = [];
-        mediaRecorder.ondataavailable = (e) => {
-          if (e.data && e.data.size > 0) audioChunks.push(e.data);
-        };
-        mediaRecorder.onstop = () => {
-          const durationMs = Date.now() - recordStartTime;
-          const spoke = hasDetectedSpeech;
-          stopSpeechMonitor();
-          muteMicStream();
-          clearInterval(recordTimer);
-          const actualMime = mediaRecorder.mimeType || mimeType || 'audio/webm';
-          const blob = new Blob(audioChunks, { type: actualMime });
-          if (durationMs < 500 || !spoke || blob.size < 1000) {
-            voiceBanner.classList.remove('active');
-            showToast('未检测到说话声，已忽略本次空白录音');
-            return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!wavAudioCtx || wavAudioCtx.state === 'closed') {
+          wavAudioCtx = new AudioCtx();
+        }
+        if (wavAudioCtx.state === 'suspended') {
+          await wavAudioCtx.resume();
+        }
+        wavSampleRate = wavAudioCtx.sampleRate || 48000;
+        wavPcmChunks = [];
+        hasDetectedSpeech = false;
+        voicedFrameCount = 0;
+        recordStartTime = Date.now();
+
+        wavSourceNode = wavAudioCtx.createMediaStreamSource(stream);
+        wavProcessorNode = wavAudioCtx.createScriptProcessor(4096, 1, 1);
+        wavProcessorNode.onaudioprocess = (e) => {
+          if (!isRecording) return;
+          const input = e.inputBuffer.getChannelData(0);
+          const copy = new Float32Array(input.length);
+          copy.set(input);
+          wavPcmChunks.push(copy);
+
+          // Real-time voice activity check
+          let sum = 0;
+          for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+          const rms = Math.sqrt(sum / input.length);
+          if (rms > 0.012) {
+            voicedFrameCount++;
+            if (voicedFrameCount >= 2 && !hasDetectedSpeech) {
+              hasDetectedSpeech = true;
+              voiceInterimText.textContent = '已检测到语音，正在高清录音（说完点「停止并转写」）...';
+            }
           }
-          transcribeAudioWithGemini(blob, actualMime, recordingSec);
         };
-        mediaRecorder.start();
+        wavSourceNode.connect(wavProcessorNode);
+        wavProcessorNode.connect(wavAudioCtx.destination);
+
         isRecording = true;
-        startSpeechMonitor(stream);
         recordSeconds = 0;
         micBtn.classList.add('recording');
         micBtn.textContent = '⏹ 停止并转写 (00:00)';
@@ -2434,16 +2472,36 @@
       clearInterval(recordTimer);
       micBtn.classList.remove('recording');
       micBtn.textContent = '🎙 开始录音转写';
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-        mediaRecorder.stop();
+
+      const durationMs = Date.now() - recordStartTime;
+      const spoke = hasDetectedSpeech;
+      const chunks = wavPcmChunks;
+      const rate = wavSampleRate;
+      const targetSec = recordingTargetSec;
+      wavPcmChunks = [];
+
+      try { if (wavProcessorNode) wavProcessorNode.disconnect(); } catch (e) {}
+      try { if (wavSourceNode) wavSourceNode.disconnect(); } catch (e) {}
+      wavProcessorNode = null;
+      wavSourceNode = null;
+      muteMicStream();
+
+      if (durationMs < 500 || !spoke || chunks.length === 0) {
+        voiceBanner.classList.remove('active');
+        showToast('未检测到说话声，已忽略本次空白录音');
+        return;
       }
+
+      const wavBlob = downsampleAndEncodeWav(chunks, rate, 16000);
+      transcribeAudioWithGemini(wavBlob, 'audio/wav', targetSec);
     }
 
     uploadAudioBtn.addEventListener('click', () => uploadAudioFile.click());
-    uploadAudioFile.addEventListener('change', (e) => {
+    uploadAudioFile.addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      transcribeAudioWithGemini(file, file.type || 'audio/mp4');
+      const converted = await convertFileToWavIfNeeded(file);
+      transcribeAudioWithGemini(converted.blob, converted.mime);
       uploadAudioFile.value = '';
     });
 
