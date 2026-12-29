@@ -749,6 +749,67 @@
       color: var(--brand-red);
     }
     .voice-banner.active { display: flex; }
+    .vu-meter {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .vu-bar {
+      width: 3px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--brand-red);
+      transition: height 0.08s ease;
+    }
+    .audio-vault-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .audio-vault-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fafbfd;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .audio-vault-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .audio-vault-title {
+      font-weight: 700;
+      color: var(--brand-blue);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .audio-vault-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+    .audio-vault-item audio {
+      width: 100%;
+      height: 34px;
+    }
+    .audio-vault-ops {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .audio-vault-ops .btn {
+      height: 28px;
+      font-size: 12px;
+      padding: 0 10px;
+    }
     .pulse {
       width: 9px;
       height: 9px;
@@ -1347,7 +1408,15 @@
             ></textarea>
             <div class="voice-banner" id="voiceBanner">
               <span class="pulse"></span>
+              <span class="vu-meter" id="vuMeter" title="实时麦克风音量">
+                <span class="vu-bar"></span>
+                <span class="vu-bar"></span>
+                <span class="vu-bar"></span>
+                <span class="vu-bar"></span>
+                <span class="vu-bar"></span>
+              </span>
               <span id="voiceInterimText" style="flex:1;">正在聆听你的口述...</span>
+              <button class="btn" id="downloadLastAudioBtn" type="button" style="display:none;height:26px;font-size:12px;padding:0 8px;">⬇ 存录音</button>
               <button class="btn" id="retryTranscribeBtn" type="button" style="display:none;height:26px;font-size:12px;padding:0 10px;">↻ 重试转写</button>
             </div>
           </div>
@@ -1359,6 +1428,7 @@
                 <option value="gemini">Gemini 高精度录音（带词典）</option>
                 <option value="browser">浏览器实时上屏</option>
               </select>
+              <button class="btn" id="audioVaultBtn" style="height:32px;font-size:12px;" title="查看已自动保存的本地录音（可回放、下载、重新转写）">📼 录音箱</button>
               <button class="btn" id="uploadAudioBtn" style="height:32px;font-size:12px;" title="上传手机或电脑录音文件，由 Gemini 转成原文并整理">📎 传录音</button>
               <input type="file" id="uploadAudioFile" accept="audio/*" style="display:none" />
               <span class="word-count" id="rawCount">0 字</span>
@@ -1519,6 +1589,24 @@
       <div class="modal-footer">
         <button class="btn" id="cancelImportBtn">取消</button>
         <button class="btn btn-primary" id="confirmPasteOutlineBtn">创建粘贴的大纲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Audio Vault (Local Saved Recordings) -->
+  <div class="modal-backdrop" id="vaultModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>📼 本地录音保险箱（永不丢录音）</h3>
+        <button class="icon-btn" id="closeVaultModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-hint" style="margin-bottom:12px;">每次停止录音后，原声文件都会先自动存进本机浏览器，刷新页面也不会丢。你可以随时回放、下载保存到手机/电脑，或重新发给 Gemini 转写。</div>
+        <div class="audio-vault-list" id="audioVaultList"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="clearVaultBtn" style="margin-right:auto;color:var(--brand-red);">清空全部录音</button>
+        <button class="btn btn-primary" id="closeVaultBtn">关闭</button>
       </div>
     </div>
   </div>
@@ -2204,8 +2292,201 @@
     const uploadAudioBtn = document.getElementById('uploadAudioBtn');
     const uploadAudioFile = document.getElementById('uploadAudioFile');
     const retryTranscribeBtn = document.getElementById('retryTranscribeBtn');
+    const downloadLastAudioBtn = document.getElementById('downloadLastAudioBtn');
+    const audioVaultBtn = document.getElementById('audioVaultBtn');
+    const vaultModal = document.getElementById('vaultModal');
+    const audioVaultList = document.getElementById('audioVaultList');
+    const vuBars = Array.from(document.querySelectorAll('#vuMeter .vu-bar'));
     let lastFailedAudio = null;
+    let lastRecordedAudio = null;
     let sharedMicStream = null;
+
+    // IndexedDB Local Audio Vault (survives refreshes & network failures)
+    const VAULT_DB_NAME = 'chairborne_audio_vault_v1';
+    const VAULT_STORE = 'recordings';
+
+    function openVaultDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(VAULT_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(VAULT_STORE)) {
+            db.createObjectStore(VAULT_STORE, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveRecordingToVault(blob, sectionTitle, sectionId, durationSec) {
+      try {
+        const db = await openVaultDB();
+        const record = {
+          id: 'rec-' + Date.now(),
+          createdAt: new Date().toLocaleString('zh-CN', { hour12: false }),
+          sectionTitle: sectionTitle || '未命名章节',
+          sectionId: sectionId || '',
+          durationSec: Math.max(1, Math.round(durationSec || 1)),
+          mimeType: blob.type || 'audio/wav',
+          sizeKB: Math.round(blob.size / 1024),
+          blob,
+        };
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(VAULT_STORE, 'readwrite');
+          tx.objectStore(VAULT_STORE).put(record);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        updateVaultBadge();
+        return record;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function getAllVaultRecordings() {
+      try {
+        const db = await openVaultDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(VAULT_STORE, 'readonly');
+          const req = tx.objectStore(VAULT_STORE).getAll();
+          req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.id > a.id ? 1 : -1)));
+          req.onerror = () => reject(req.error);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function deleteVaultRecording(id) {
+      const db = await openVaultDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readwrite');
+        tx.objectStore(VAULT_STORE).delete(id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      updateVaultBadge();
+    }
+
+    async function updateVaultBadge() {
+      const list = await getAllVaultRecordings();
+      audioVaultBtn.textContent = list.length > 0 ? `📼 录音箱 (${list.length})` : '📼 录音箱';
+    }
+
+    function downloadBlobFile(blob, filename) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
+
+    async function renderAudioVaultModal() {
+      const list = await getAllVaultRecordings();
+      if (!list.length) {
+        audioVaultList.innerHTML = '<div class="field-hint" style="text-align:center;padding:24px 0;">暂无本地录音记录。每次录完音后，原声会自动保存在这里。</div>';
+        return;
+      }
+      audioVaultList.innerHTML = '';
+      list.forEach(rec => {
+        const card = document.createElement('div');
+        card.className = 'audio-vault-item';
+        const url = URL.createObjectURL(rec.blob);
+        card.innerHTML = `
+          <div class="audio-vault-meta">
+            <span class="audio-vault-title" title="${escapeHtml(rec.sectionTitle)}">${escapeHtml(rec.sectionTitle)}</span>
+            <span class="audio-vault-sub">${escapeHtml(rec.createdAt)} · ${formatDuration(rec.durationSec)} · ${rec.sizeKB}KB</span>
+          </div>
+          <audio controls src="${url}"></audio>
+          <div class="audio-vault-ops">
+            <button class="btn btn-primary" data-vop="transcribe">重新转写到当前节</button>
+            <button class="btn" data-vop="download">⬇ 下载 .wav</button>
+            <button class="btn" data-vop="delete" style="color:var(--brand-red);">删除</button>
+          </div>
+        `;
+        card.querySelector('[data-vop="transcribe"]').addEventListener('click', () => {
+          vaultModal.classList.remove('open');
+          transcribeAudioWithGemini(rec.blob, rec.mimeType || 'audio/wav', getActiveSection());
+        });
+        card.querySelector('[data-vop="download"]').addEventListener('click', () => {
+          const safeTitle = (rec.sectionTitle || '录音').replace(/[\\/:*?"<>|]/g, '_');
+          downloadBlobFile(rec.blob, `${safeTitle}_${rec.id}.wav`);
+        });
+        card.querySelector('[data-vop="delete"]').addEventListener('click', async () => {
+          await deleteVaultRecording(rec.id);
+          renderAudioVaultModal();
+        });
+        audioVaultList.appendChild(card);
+      });
+    }
+
+    audioVaultBtn.addEventListener('click', async () => {
+      await renderAudioVaultModal();
+      vaultModal.classList.add('open');
+    });
+    const closeVault = () => vaultModal.classList.remove('open');
+    document.getElementById('closeVaultModal').addEventListener('click', closeVault);
+    document.getElementById('closeVaultBtn').addEventListener('click', closeVault);
+    document.getElementById('clearVaultBtn').addEventListener('click', async () => {
+      if (!confirm('确定清空本地所有已保存的录音文件吗？')) return;
+      const db = await openVaultDB();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(VAULT_STORE, 'readwrite');
+        tx.objectStore(VAULT_STORE).clear();
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      updateVaultBadge();
+      renderAudioVaultModal();
+      showToast('已清空录音箱');
+    });
+
+    downloadLastAudioBtn.addEventListener('click', () => {
+      if (!lastRecordedAudio) return;
+      const safeTitle = (lastRecordedAudio.title || '录音').replace(/[\\/:*?"<>|]/g, '_');
+      downloadBlobFile(lastRecordedAudio.blob, `${safeTitle}_${new Date().toISOString().slice(0, 10)}.wav`);
+    });
+
+    function updateVuMeter(rms) {
+      const norm = Math.min(1, rms * 14);
+      const weights = [0.55, 0.85, 1.0, 0.8, 0.5];
+      vuBars.forEach((bar, i) => {
+        const h = Math.max(4, Math.round(4 + norm * 12 * weights[i]));
+        bar.style.height = `${h}px`;
+        bar.style.background = norm > 0.14 ? '#16a34a' : '#CC2327';
+      });
+    }
+
+    function resetVuMeter() {
+      vuBars.forEach(bar => {
+        bar.style.height = '4px';
+        bar.style.background = '#CC2327';
+      });
+    }
+
+    function sliceWavChunksBySeconds(chunks, inputSampleRate, segmentSeconds = 300) {
+      let totalLength = 0;
+      for (const c of chunks) totalLength += c.length;
+      const merged = new Float32Array(totalLength);
+      let offset = 0;
+      for (const c of chunks) {
+        merged.set(c, offset);
+        offset += c.length;
+      }
+      const segSamples = Math.floor(inputSampleRate * segmentSeconds);
+      if (merged.length <= segSamples * 1.2) {
+        return [downsampleAndEncodeWav([merged], inputSampleRate, 8000)];
+      }
+      const blobs = [];
+      for (let start = 0; start < merged.length; start += segSamples) {
+        const end = Math.min(merged.length, start + segSamples);
+        blobs.push(downsampleAndEncodeWav([merged.subarray(start, end)], inputSampleRate, 8000));
+      }
+      return blobs;
+    }
     let wavAudioCtx = null;
     let wavSourceNode = null;
     let wavProcessorNode = null;
@@ -2522,15 +2803,16 @@
           copy.set(input);
           wavPcmChunks.push(copy);
 
-          // Real-time voice activity check
+          // Real-time voice activity check + visual VU meter
           let sum = 0;
           for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
           const rms = Math.sqrt(sum / input.length);
+          updateVuMeter(rms);
           if (rms > 0.012) {
             voicedFrameCount++;
             if (voicedFrameCount >= 2 && !hasDetectedSpeech) {
               hasDetectedSpeech = true;
-              voiceInterimText.textContent = '已检测到语音，正在高清录音（说完点「停止并转写」）...';
+              voiceInterimText.textContent = '正在收音（绿条跳动即正常录音，停止后自动留存原声）...';
             }
           }
         };
@@ -2539,10 +2821,13 @@
 
         isRecording = true;
         recordSeconds = 0;
+        retryTranscribeBtn.style.display = 'none';
+        downloadLastAudioBtn.style.display = 'none';
+        resetVuMeter();
         micBtn.classList.add('recording');
         micBtn.textContent = '⏹ 停止并转写 (00:00)';
         voiceBanner.classList.add('active');
-        voiceInterimText.textContent = '麦克风已就绪，请开口说话（未说话将自动忽略）...';
+        voiceInterimText.textContent = '麦克风已就绪，请开口说话（绿条跳动即表示已收音）...';
         recordTimer = setInterval(() => {
           recordSeconds++;
           micBtn.textContent = `⏹ 停止并转写 (${formatDuration(recordSeconds)})`;
@@ -2552,13 +2837,15 @@
       }
     }
 
-    function stopGeminiRecording() {
+    async function stopGeminiRecording() {
       isRecording = false;
       clearInterval(recordTimer);
+      resetVuMeter();
       micBtn.classList.remove('recording');
       micBtn.textContent = '🎙 开始录音转写';
 
       const durationMs = Date.now() - recordStartTime;
+      const durationSec = Math.round(durationMs / 1000);
       const spoke = hasDetectedSpeech;
       const chunks = wavPcmChunks;
       const rate = wavSampleRate;
@@ -2571,14 +2858,31 @@
       wavSourceNode = null;
       muteMicStream();
 
-      if (durationMs < 500 || !spoke || chunks.length === 0) {
+      // Only discard ultra-short (<3s) accidental silent taps; never discard recordings >= 3s!
+      if (chunks.length === 0 || durationMs < 500 || (durationMs < 3000 && !spoke)) {
         voiceBanner.classList.remove('active');
         showToast('未检测到说话声，已忽略本次空白录音');
         return;
       }
 
-      const wavBlob = downsampleAndEncodeWav(chunks, rate, 8000);
-      transcribeAudioWithGemini(wavBlob, 'audio/wav', targetSec);
+      // 1. Always encode & save the full recording to local IndexedDB vault first (NEVER lose audio!)
+      const fullWavBlob = downsampleAndEncodeWav(chunks, rate, 8000);
+      lastRecordedAudio = { blob: fullWavBlob, title: targetSec ? targetSec.title : '录音' };
+      downloadLastAudioBtn.style.display = 'inline-flex';
+      await saveRecordingToVault(fullWavBlob, targetSec ? targetSec.title : '录音', targetSec ? targetSec.id : '', durationSec);
+
+      // 2. For long recordings (>6 min), auto-split into 5-min segments and transcribe sequentially
+      const segments = sliceWavChunksBySeconds(chunks, rate, 300);
+      if (segments.length === 1) {
+        transcribeAudioWithGemini(segments[0], 'audio/wav', targetSec);
+      } else {
+        for (let i = 0; i < segments.length; i++) {
+          voiceBanner.classList.add('active');
+          voiceInterimText.textContent = `长录音已存入录音箱，正在自动分段转写 (${i + 1}/${segments.length})...`;
+          await transcribeAudioWithGemini(segments[i], 'audio/wav', targetSec);
+        }
+        showToast(`共 ${segments.length} 段长录音全部转写完成（完整原声已保存在录音箱）`);
+      }
     }
 
     uploadAudioBtn.addEventListener('click', () => uploadAudioFile.click());
@@ -3610,6 +3914,7 @@
     renderApiBadge();
     renderOutline();
     renderActiveSection();
+    updateVaultBadge();
   </script>
 </body>
 </html>
