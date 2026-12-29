@@ -929,9 +929,223 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    .mobile-view-tabs {
+      display: none;
+    }
+    .mobile-drawer-mask {
+      display: none;
+    }
+    .topbar-more-btn {
+      display: none;
+    }
+
     @media (max-width: 960px) {
-      .split-panes { grid-template-columns: 1fr; overflow-y: auto; }
-      aside.outline-pane { position: absolute; z-index: 50; height: calc(100vh - 56px); box-shadow: 8px 0 24px rgba(0,0,0,0.08); }
+      html, body {
+        height: auto;
+        min-height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-text-size-adjust: 100%;
+      }
+      .app {
+        height: auto;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      header.topbar {
+        position: sticky;
+        top: 0;
+        z-index: 60;
+        height: auto;
+        min-height: 52px;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .topbar-left {
+        flex: 1;
+        min-width: 0;
+        gap: 8px;
+      }
+      .brand-title span {
+        font-size: 14.5px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .topbar-more-btn {
+        display: inline-flex;
+        height: 32px;
+        padding: 0 10px;
+        font-size: 12.5px;
+      }
+      .topbar-right {
+        display: none;
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+      }
+      .topbar-right.mobile-open {
+        display: flex;
+      }
+      .topbar-right .style-select {
+        width: 100%;
+        font-size: 13px;
+      }
+      .topbar-right .api-badge {
+        flex: 1;
+        justify-content: center;
+      }
+      .topbar-right .btn {
+        flex: 1;
+        font-size: 12px;
+        padding: 0 8px;
+      }
+
+      /* Mobile segmented view tabs */
+      .mobile-view-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        padding: 8px 12px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 52px;
+        z-index: 55;
+      }
+      .mobile-tab-btn {
+        height: 32px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: #fafbfd;
+        color: var(--muted);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .mobile-tab-btn.active {
+        background: var(--brand-blue);
+        border-color: var(--brand-blue);
+        color: #fff;
+      }
+
+      /* Workspace & Drawer */
+      .workspace {
+        overflow: visible;
+        display: block;
+      }
+      .mobile-drawer-mask {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        z-index: 70;
+      }
+      .mobile-drawer-mask.open {
+        display: block;
+      }
+      aside.outline-pane {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 84vw;
+        max-width: 320px;
+        height: 100dvh;
+        z-index: 80;
+        box-shadow: 10px 0 30px rgba(15, 23, 42, 0.2);
+        transform: translateX(0);
+        transition: transform 0.22s ease;
+      }
+      aside.outline-pane.collapsed {
+        width: 84vw;
+        max-width: 320px;
+        transform: translateX(-105%);
+        pointer-events: none;
+      }
+
+      /* Stacked vertical split panes (Top: Note, Middle: Voice Raw, Bottom: AI Polished) */
+      .split-panes {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 10px 10px calc(24px + env(safe-area-inset-bottom));
+        overflow: visible;
+      }
+      .editor-card {
+        min-height: 0;
+        overflow: visible;
+      }
+      .split-panes.mobile-mode-raw #rightEditorCard {
+        display: none;
+      }
+      .split-panes.mobile-mode-polished #leftEditorCard {
+        display: none;
+      }
+      .split-panes.mobile-mode-raw #rawTextarea {
+        min-height: 46vh;
+      }
+      .split-panes.mobile-mode-polished #polishedTextarea,
+      .split-panes.mobile-mode-polished #previewArea {
+        min-height: 52vh;
+      }
+      .card-header {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .section-name-input {
+        font-size: 16px;
+      }
+      textarea.editor-area {
+        font-size: 16px;
+        line-height: 1.75;
+        padding: 14px;
+        min-height: 210px;
+      }
+      .section-note-input {
+        font-size: 14px;
+        max-height: 26vh;
+      }
+      .preview-area {
+        min-height: 210px;
+        padding: 14px;
+        font-size: 15.5px;
+      }
+      .card-footer {
+        padding: 10px 12px;
+        gap: 8px;
+      }
+      .footer-left, .footer-right {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .mic-btn {
+        flex: 1;
+        justify-content: center;
+        height: 40px;
+        font-size: 14px;
+      }
+      #polishNowBtn {
+        width: 100%;
+        height: 38px;
+        font-size: 14px;
+      }
+      .quick-prompt-bar {
+        padding: 8px 10px;
+      }
+      .quick-prompt-bar input {
+        font-size: 16px;
+        height: 36px;
+      }
+      .modal {
+        max-width: 96vw;
+      }
+      .modal-body {
+        max-height: 68dvh;
+      }
     }
   </style>
 </head>
@@ -946,8 +1160,9 @@
           <span>语音文字创作工作台</span>
         </div>
       </div>
+      <button class="btn topbar-more-btn" id="mobileMoreBtn" type="button">⚙ 设置/导出</button>
 
-      <div class="topbar-right">
+      <div class="topbar-right" id="topbarRight">
         <select class="style-select" id="styleSelect" title="选择右侧整理风格">
           <option value="bluebook">整理风格：蓝皮书体（朴实、克制、有深度）</option>
           <option value="clean">整理风格：清晰书面语（去口语、保原意）</option>
@@ -970,8 +1185,16 @@
       </div>
     </header>
 
+    <!-- Mobile View Mode Tabs -->
+    <div class="mobile-view-tabs" id="mobileViewTabs">
+      <button class="mobile-tab-btn active" data-mobile-mode="both" type="button">上中下同屏</button>
+      <button class="mobile-tab-btn" data-mobile-mode="raw" type="button">口述屏</button>
+      <button class="mobile-tab-btn" data-mobile-mode="polished" type="button">成稿屏</button>
+    </div>
+
     <!-- Main Workspace -->
     <div class="workspace">
+      <div class="mobile-drawer-mask" id="mobileDrawerMask"></div>
       <!-- Outline Sidebar -->
       <aside class="outline-pane" id="outlinePane">
         <div class="outline-switcher">
@@ -1013,9 +1236,9 @@
       </aside>
 
       <!-- Left & Right Split Editor -->
-      <div class="split-panes">
+      <div class="split-panes" id="splitPanes">
         <!-- Left Pane: Voice & Raw Input -->
-        <section class="editor-card">
+        <section class="editor-card" id="leftEditorCard">
           <div class="card-header">
             <div class="card-title-group">
               <span class="pane-tag raw">左栏 · 口述原文</span>
@@ -1076,7 +1299,7 @@
         </section>
 
         <!-- Right Pane: AI Polished Result -->
-        <section class="editor-card">
+        <section class="editor-card" id="rightEditorCard">
           <div class="card-header">
             <div class="card-title-group">
               <span class="pane-tag polished">右栏 · 大模型整理成稿</span>
@@ -1651,6 +1874,10 @@
             saveState();
             renderOutline();
             renderActiveSection();
+            if (window.innerWidth <= 960) {
+              outlinePane.classList.add('collapsed');
+              mobileDrawerMask.classList.remove('open');
+            }
           });
 
           // Pointer-based drag: vertical = reorder, horizontal = indent/outdent level
@@ -2426,7 +2653,12 @@
     }
 
     // Button Events
-    document.getElementById('polishNowBtn').addEventListener('click', () => runPolish());
+    document.getElementById('polishNowBtn').addEventListener('click', () => {
+      if (isMobileViewport() && splitPanes.classList.contains('mobile-mode-raw')) {
+        setMobileViewMode('polished');
+      }
+      runPolish();
+    });
 
     document.getElementById('refineBtn').addEventListener('click', () => {
       const val = refineInput.value.trim();
@@ -2479,9 +2711,52 @@
       }
     });
 
+    const mobileDrawerMask = document.getElementById('mobileDrawerMask');
+    const mobileMoreBtn = document.getElementById('mobileMoreBtn');
+    const topbarRight = document.getElementById('topbarRight');
+    const splitPanes = document.getElementById('splitPanes');
+    const mobileTabBtns = Array.from(document.querySelectorAll('.mobile-tab-btn'));
+
+    function isMobileViewport() {
+      return window.innerWidth <= 960;
+    }
+
+    function setSidebarOpen(open) {
+      outlinePane.classList.toggle('collapsed', !open);
+      if (isMobileViewport()) {
+        mobileDrawerMask.classList.toggle('open', open);
+      } else {
+        mobileDrawerMask.classList.remove('open');
+      }
+    }
+
     document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
-      outlinePane.classList.toggle('collapsed');
+      const willOpen = outlinePane.classList.contains('collapsed');
+      setSidebarOpen(willOpen);
     });
+
+    mobileDrawerMask.addEventListener('click', () => setSidebarOpen(false));
+
+    mobileMoreBtn.addEventListener('click', () => {
+      const opened = topbarRight.classList.toggle('mobile-open');
+      mobileMoreBtn.textContent = opened ? '✕ 收起' : '⚙ 设置/导出';
+    });
+
+    function setMobileViewMode(mode) {
+      splitPanes.classList.remove('mobile-mode-raw', 'mobile-mode-polished');
+      if (mode === 'raw') splitPanes.classList.add('mobile-mode-raw');
+      if (mode === 'polished') splitPanes.classList.add('mobile-mode-polished');
+      mobileTabBtns.forEach(b => b.classList.toggle('active', b.dataset.mobileMode === mode));
+    }
+
+    mobileTabBtns.forEach(btn => {
+      btn.addEventListener('click', () => setMobileViewMode(btn.dataset.mobileMode));
+    });
+
+    // On mobile, collapse sidebar drawer by default so editor is immediately visible
+    if (isMobileViewport()) {
+      setSidebarOpen(false);
+    }
 
     numberingSelect.addEventListener('change', () => {
       const outline = getCurrentOutline();
