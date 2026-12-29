@@ -2371,11 +2371,14 @@
             voiceInterimText.textContent = `模型当前高峰拥堵，${att.model !== primaryModel ? `自动切换 ${att.model}` : '正在自动重试'} (${i + 1}/${attempts.length})...`;
             await new Promise(r => setTimeout(r, att.delay));
           }
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(att.model)}:generateContent?key=${encodeURIComponent(apiConfig.apiKey.trim())}`;
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(att.model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiConfig.apiKey.trim())}`;
           resp = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
+              generationConfig: {
+                thinkingConfig: { thinkingLevel: 'MINIMAL' },
+              },
               contents: [{
                 role: 'user',
                 parts: [
@@ -2387,7 +2390,6 @@
           });
           if (resp.ok) break;
           lastErrText = await resp.text();
-          // Retry automatically on 503 (high demand) or 429 (rate limit)
           if (resp.status !== 503 && resp.status !== 429) {
             throw new Error(`HTTP ${resp.status}: ${lastErrText.slice(0, 180)}`);
           }
@@ -2397,18 +2399,58 @@
         }
 
         lastFailedAudio = null;
-        const json = await resp.json();
-        const text = (json?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        const baseRaw = sec ? (sec.raw || '').trimEnd() : '';
+        const sep = baseRaw ? '\n\n' : '';
+        let streamedText = '';
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            if (!line.startsWith('data:')) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === '[DONE]') continue;
+            try {
+              const json = JSON.parse(payload);
+              const chunk = (json?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+              if (chunk) {
+                streamedText += chunk;
+                const cleanCheck = streamedText.replace(/[\[\]【】\s。\.，,]/g, '');
+                if (sec && cleanCheck !== '无' && !streamedText.trim().startsWith('[无')) {
+                  sec.raw = baseRaw + sep + streamedText.trimStart();
+                  if (getActiveSection() && getActiveSection().id === sec.id) {
+                    rawTextarea.value = sec.raw;
+                    rawTextarea.scrollTop = rawTextarea.scrollHeight;
+                    updateCounts();
+                  }
+                }
+              }
+            } catch (e) {}
+          }
+        }
+
+        const text = streamedText.trim();
         const cleanedNoSpeech = text.replace(/[\[\]【】\s。\.，,]/g, '');
         if (!text || cleanedNoSpeech === '无' || cleanedNoSpeech === '无语音' || cleanedNoSpeech === '未检测到语音') {
+          if (sec) {
+            sec.raw = baseRaw;
+            if (getActiveSection() && getActiveSection().id === sec.id) {
+              rawTextarea.value = baseRaw;
+              updateCounts();
+            }
+          }
           voiceBanner.classList.remove('active');
           showToast('未检测到有效说话声，已忽略本次空白录音');
           return;
         }
 
         if (sec) {
-          const sep = (sec.raw || '').trim() ? '\n\n' : '';
-          sec.raw = (sec.raw || '').trimEnd() + sep + text;
+          sec.raw = baseRaw + sep + text;
           saveState();
           renderOutline();
           const isStillActive = getActiveSection() && getActiveSection().id === sec.id;
@@ -2418,7 +2460,7 @@
             updateCounts();
           }
           voiceBanner.classList.remove('active');
-          showToast(isStillActive ? '录音已高精度转写到左栏' : `录音已转写并保存到「${sec.title}」`);
+          showToast(isStillActive ? '录音已流式转写完成' : `录音已转写并保存到「${sec.title}」`);
           if (autoPolishToggle.checked && isStillActive && sec.raw.trim().length >= 6) {
             runPolish();
           }
@@ -2535,7 +2577,7 @@
         return;
       }
 
-      const wavBlob = downsampleAndEncodeWav(chunks, rate, 16000);
+      const wavBlob = downsampleAndEncodeWav(chunks, rate, 8000);
       transcribeAudioWithGemini(wavBlob, 'audio/wav', targetSec);
     }
 
