@@ -1,0 +1,3096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>语音文字创作工作台</title>
+  <style>
+    :root {
+      --brand-blue: #243988;
+      --brand-blue-dark: #192964;
+      --brand-blue-soft: #eef2fb;
+      --brand-red: #CC2327;
+      --brand-red-soft: #fdf0f0;
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --text: #1c2230;
+      --muted: #647087;
+      --border: #e3e7f0;
+      --success: #16a34a;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    /* Top Bar */
+    header.topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--brand-blue);
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--brand-red);
+      box-shadow: 0 0 0 3px var(--brand-red-soft);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #f8f9fc; border-color: #cfd6e6; }
+    .btn-primary {
+      background: var(--brand-blue);
+      border-color: var(--brand-blue);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--brand-blue-dark); border-color: var(--brand-blue-dark); }
+    .btn-danger {
+      background: var(--brand-red);
+      border-color: var(--brand-red);
+      color: #fff;
+    }
+    .btn-danger:hover { background: #b11d20; }
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+    }
+    .btn-ghost:hover { background: var(--brand-blue-soft); color: var(--brand-blue); }
+
+    select.style-select {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fafbfd;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      padding: 0 6px;
+    }
+    .toggle-wrap input { accent-color: var(--brand-blue); cursor: pointer; }
+
+    .api-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #f1f3f9;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .api-badge.connected {
+      background: #eaf8ef;
+      color: #15803d;
+    }
+    .api-badge i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      display: inline-block;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Outline Sidebar */
+    aside.outline-pane {
+      width: 268px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.2s ease;
+    }
+    aside.outline-pane.collapsed {
+      width: 0;
+      overflow: hidden;
+      border-right: none;
+    }
+
+    .outline-switcher {
+      padding: 10px 10px 8px;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfd;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .outline-switcher-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .outline-select {
+      flex: 1;
+      height: 32px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #fff;
+      color: var(--brand-blue);
+      font-weight: 600;
+      font-size: 13px;
+      outline: none;
+      min-width: 0;
+    }
+    .outline-switcher-btns {
+      display: flex;
+      gap: 5px;
+    }
+    .outline-switcher-btns .btn {
+      flex: 1;
+      height: 28px;
+      padding: 0 6px;
+      font-size: 12px;
+    }
+    .outline-num-bar {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #fcfdff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .outline-num-select {
+      flex: 1;
+      height: 26px;
+      padding: 0 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+    .auto-num {
+      color: var(--brand-blue);
+      font-weight: 700;
+      margin-right: 4px;
+      flex-shrink: 0;
+    }
+    .outline-item.level-3 .auto-num,
+    .outline-item.level-4 .auto-num,
+    .outline-item.level-5 .auto-num,
+    .outline-item.level-6 .auto-num {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .outline-header {
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .outline-header h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--brand-blue);
+    }
+    .outline-actions {
+      display: flex;
+      gap: 4px;
+    }
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    .icon-btn:hover { background: var(--brand-blue-soft); color: var(--brand-blue); }
+
+    .outline-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 8px 20px;
+      position: relative;
+      user-select: none;
+    }
+    .outline-hint {
+      padding: 5px 10px;
+      font-size: 11px;
+      color: #8c96ab;
+      background: #fafbfd;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+    .outline-item.dragging {
+      opacity: 0.35;
+    }
+    .level-guides {
+      position: fixed;
+      pointer-events: none;
+      z-index: 998;
+      display: none;
+    }
+    .level-guide-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      border-left: 1px dashed rgba(36, 57, 136, 0.22);
+      transition: border-color 0.1s ease;
+    }
+    .level-guide-line::before {
+      content: attr(data-label);
+      position: absolute;
+      top: -18px;
+      left: -8px;
+      width: 16px;
+      height: 16px;
+      line-height: 16px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 4px;
+      background: #eef2fb;
+      color: #647087;
+    }
+    .level-guide-line.active {
+      border-left: 2px solid var(--brand-red);
+      z-index: 2;
+    }
+    .level-guide-line.active::before {
+      background: var(--brand-red);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(204, 35, 39, 0.35);
+    }
+    .drop-indicator {
+      position: fixed;
+      height: 3px;
+      background: var(--brand-red);
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 999;
+      display: none;
+      box-shadow: 0 0 6px rgba(204, 35, 39, 0.45);
+    }
+    .drop-indicator::before {
+      content: "";
+      position: absolute;
+      left: -4px;
+      top: -3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--brand-red);
+    }
+    .drag-ghost {
+      position: fixed;
+      pointer-events: none;
+      z-index: 1000;
+      background: var(--brand-blue);
+      color: #fff;
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(24, 36, 72, 0.25);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drag-ghost .ghost-lv {
+      background: var(--brand-red);
+      color: #fff;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .outline-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 8px 7px 10px;
+      border-radius: 8px;
+      border-left: 4px solid transparent;
+      cursor: pointer;
+      margin-bottom: 3px;
+      font-size: 13.5px;
+      color: var(--text);
+      transition: all 0.14s ease;
+    }
+    .outline-item:hover { background: #eef2fb; }
+    .outline-item.active {
+      background: var(--brand-blue);
+      border-left: 4px solid var(--brand-red);
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 3px 10px rgba(36, 57, 136, 0.22);
+    }
+    .outline-item.active:hover {
+      background: var(--brand-blue-dark);
+    }
+    .outline-item.active .outline-item-title,
+    .outline-item.active .auto-num {
+      color: #ffffff !important;
+    }
+    .outline-item.active .level-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+    .outline-item.active .mini-op {
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .outline-item.active .mini-op:hover {
+      background: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
+    .outline-item.active .mini-op.del:hover {
+      background: var(--brand-red);
+      color: #ffffff;
+    }
+    .outline-item.active .status-dot {
+      border: 1.5px solid #ffffff;
+    }
+    .outline-item.level-1 {
+      font-weight: 700;
+      margin-top: 8px;
+      padding-left: 12px;
+    }
+    .outline-item.level-2 {
+      padding-left: 28px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .outline-item.level-3 {
+      padding-left: 44px;
+      font-size: 12.5px;
+      color: #364055;
+    }
+    .outline-item.level-4 {
+      padding-left: 60px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .outline-item.level-5 {
+      padding-left: 76px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .outline-item.level-6 {
+      padding-left: 92px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .level-badge {
+      font-size: 10px;
+      color: #8c96ab;
+      background: #f0f3f9;
+      border-radius: 4px;
+      padding: 0 4px;
+      line-height: 16px;
+      flex-shrink: 0;
+    }
+    .outline-item.active .level-badge {
+      background: rgba(36, 57, 136, 0.14);
+      color: var(--brand-blue);
+    }
+    .outline-item-title {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .outline-inline-input {
+      flex: 1;
+      min-width: 0;
+      height: 24px;
+      padding: 0 6px;
+      border: 1px solid var(--brand-blue);
+      border-radius: 5px;
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 600;
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(36, 57, 136, 0.14);
+    }
+    .item-ops {
+      display: none;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+    .outline-item:hover .item-ops,
+    .outline-item.active .item-ops {
+      display: inline-flex;
+    }
+    .mini-op {
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
+    .mini-op:hover { background: rgba(36, 57, 136, 0.12); color: var(--brand-blue); }
+    .mini-op.del { font-size: 14px; font-weight: 700; }
+    .mini-op.del:hover { background: var(--brand-red); color: #ffffff; }
+    .add-level-btn {
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--brand-blue);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .add-level-btn:hover { background: var(--brand-blue-soft); border-color: var(--brand-blue); }
+    .level-pill {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8f9fc;
+      color: var(--brand-blue);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .level-pill:hover { background: var(--brand-blue-soft); border-color: var(--brand-blue); }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #dce1ec;
+      flex-shrink: 0;
+    }
+    .status-dot.draft { background: #f59e0b; }
+    .status-dot.done { background: var(--success); }
+
+    .outline-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+    }
+    .outline-footer .btn { flex: 1; height: 32px; font-size: 12px; }
+
+    /* Dual Editor Panes */
+    .split-panes {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      padding: 14px;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .editor-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: 0 2px 10px rgba(24, 36, 72, 0.03);
+    }
+
+    .card-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #fcfdff;
+      flex-shrink: 0;
+    }
+    .card-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+    .pane-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .pane-tag.raw { background: var(--brand-red-soft); color: var(--brand-red); }
+    .pane-tag.polished { background: var(--brand-blue-soft); color: var(--brand-blue); }
+
+    .section-name-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text);
+      padding: 3px 6px;
+      border-radius: 6px;
+      outline: none;
+    }
+    .section-name-input:hover { border-color: var(--border); background: #fff; }
+    .section-name-input:focus { border-color: var(--brand-blue); background: #fff; }
+
+    .card-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      position: relative;
+    }
+
+    .section-note-box {
+      background: #f7f9fe;
+      border-bottom: 1px solid var(--border);
+      border-left: 3px solid var(--brand-blue);
+      padding: 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .section-note-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--brand-blue);
+      letter-spacing: 0.03em;
+    }
+    .note-toggle-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .note-toggle-btn:hover {
+      background: rgba(36, 57, 136, 0.1);
+      color: var(--brand-blue);
+    }
+    .section-note-input {
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: vertical;
+      background: transparent;
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: #2f3a52;
+      min-height: 44px;
+      max-height: 38vh;
+      overflow-y: auto;
+      padding: 0;
+    }
+    .section-note-box.collapsed .section-note-input {
+      display: none;
+    }
+    .section-note-input::placeholder {
+      color: #9aa5ba;
+    }
+
+    textarea.editor-area {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 18px 20px;
+      font-family: inherit;
+      font-size: 15.5px;
+      line-height: 1.85;
+      color: var(--text);
+      background: transparent;
+    }
+    textarea.editor-area::placeholder { color: #9aa3b5; }
+
+    .preview-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 22px;
+      font-size: 15.5px;
+      line-height: 1.85;
+      color: var(--text);
+      display: none;
+    }
+    .preview-area h1, .preview-area h2, .preview-area h3 {
+      color: var(--brand-blue);
+      margin: 16px 0 8px;
+    }
+    .preview-area p { margin: 0 0 12px; }
+    .preview-area ul, .preview-area ol { padding-left: 22px; margin: 0 0 12px; }
+    .preview-area blockquote {
+      margin: 12px 0;
+      padding: 8px 14px;
+      border-left: 3px solid var(--brand-red);
+      background: #fafbfd;
+      color: var(--muted);
+    }
+
+    /* Voice Interim Banner */
+    .voice-banner {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      background: #fff5f5;
+      border-top: 1px solid #fbd5d5;
+      font-size: 13px;
+      color: var(--brand-red);
+    }
+    .voice-banner.active { display: flex; }
+    .pulse {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--brand-red);
+      animation: pulseAnim 1.2s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulseAnim {
+      0% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(204, 35, 39, 0.55); }
+      70% { transform: scale(1.1); box-shadow: 0 0 0 8px rgba(204, 35, 39, 0); }
+      100% { transform: scale(0.9); box-shadow: 0 0 0 0 rgba(204, 35, 39, 0); }
+    }
+
+    /* Card Footer */
+    .card-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: #fafbfd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .footer-left, .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .word-count {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .mic-btn {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: none;
+      background: var(--brand-red);
+      color: #fff;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 12px rgba(204, 35, 39, 0.24);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .mic-btn:hover { background: #b11d20; }
+    .mic-btn.recording {
+      background: #1f2430;
+      box-shadow: 0 4px 12px rgba(31, 36, 48, 0.25);
+    }
+
+    .chip-btn {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip-btn:hover {
+      border-color: var(--brand-blue);
+      color: var(--brand-blue);
+      background: var(--brand-blue-soft);
+    }
+
+    .quick-prompt-bar {
+      padding: 8px 14px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: #fff;
+    }
+    .quick-prompt-bar input {
+      flex: 1;
+      height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    .quick-prompt-bar input:focus { border-color: var(--brand-blue); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.42);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 540px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-header h3 { margin: 0; font-size: 16px; color: var(--brand-blue); }
+    .modal-body {
+      padding: 18px 20px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: var(--brand-blue);
+    }
+    .field-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.5;
+    }
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      background: #fafbfd;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1c2230;
+      color: #fff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 200;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 960px) {
+      .split-panes { grid-template-columns: 1fr; overflow-y: auto; }
+      aside.outline-pane { position: absolute; z-index: 50; height: calc(100vh - 56px); box-shadow: 8px 0 24px rgba(0,0,0,0.08); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-ghost" id="toggleSidebarBtn" title="显示/隐藏大纲">☰ 大纲</button>
+        <div class="brand-title">
+          <span class="brand-dot"></span>
+          <span>语音文字创作工作台</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <select class="style-select" id="styleSelect" title="选择右侧整理风格">
+          <option value="bluebook">整理风格：蓝皮书体（朴实、克制、有深度）</option>
+          <option value="clean">整理风格：清晰书面语（去口语、保原意）</option>
+          <option value="structured">整理风格：结构化提炼（分点逻辑、提炼金句）</option>
+          <option value="custom">整理风格：使用自定义提示词</option>
+        </select>
+
+        <label class="toggle-wrap" title="勾选后将在输入或录音停顿后自动触发右侧整理（默认关闭，仅手动点击整理）">
+          <input type="checkbox" id="autoPolishToggle" />
+          <span>自动整理</span>
+        </label>
+
+        <div class="api-badge" id="apiStatusBadge" title="点击配置大模型 API">
+          <i></i><span id="apiStatusText">未配置 API（演示模式）</span>
+        </div>
+
+        <button class="btn" id="exportRawBtn" title="按大纲导出纯口述转写原文文档">导出原文 .md</button>
+        <button class="btn btn-primary" id="exportMdBtn" title="按大纲导出润色后的成稿文档">导出成稿 .md</button>
+        <button class="btn" id="exportBothBtn" title="导出包含每一节口述原文与润色成稿的对照文档">对照版</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Outline Sidebar -->
+      <aside class="outline-pane" id="outlinePane">
+        <div class="outline-switcher">
+          <div class="outline-switcher-row">
+            <select class="outline-select" id="outlineSelect" title="切换不同大纲"></select>
+            <button class="icon-btn" id="renameOutlineBtn" title="重命名当前大纲">✎</button>
+            <button class="icon-btn" id="deleteOutlineBtn" title="删除当前大纲">🗑</button>
+          </div>
+          <div class="outline-switcher-btns">
+            <button class="btn" id="newOutlineBtn">＋ 新大纲</button>
+            <button class="btn btn-primary" id="importOutlineBtn">📥 导入大纲</button>
+          </div>
+        </div>
+        <div class="outline-header">
+          <h2>章节目录</h2>
+          <div class="outline-actions">
+            <button class="add-level-btn" id="addSiblingBtn" title="在当前节点下方新增一个同级节点">＋同级</button>
+            <button class="add-level-btn" id="addChildBtn" title="在当前节点下方新增一个下一级子节点（支持最多六级）">＋子级</button>
+            <button class="icon-btn" id="editOutlineBtn" title="批量文本编辑大纲">☰</button>
+          </div>
+        </div>
+        <div class="outline-num-bar">
+          <span>编号</span>
+          <select class="outline-num-select" id="numberingSelect" title="切换自动编号序列（增删/调序/升降级时自动重排）">
+            <option value="none">无自动编号（保持原题）</option>
+            <option value="decimal">多级数字（1 / 1.1 / 1.1.1）</option>
+            <option value="book">中文章节（第一章 / 第一节 / 一、）</option>
+            <option value="official">公文报告（一、 / （一） / 1. / （1））</option>
+            <option value="simple">极简数字（01 / 1. / (1)）</option>
+          </select>
+        </div>
+        <div class="outline-hint">双击改名 · 拖拽上下排序/左右升降级 · Delete 删除</div>
+        <div class="outline-list" id="outlineList"></div>
+        <div class="outline-footer">
+          <button class="btn" id="exportJsonBtn" title="备份全部大纲与文稿">全部备份</button>
+          <button class="btn" id="importJsonBtn" title="从备份恢复">恢复</button>
+          <input type="file" id="importJsonFile" accept=".json" style="display:none" />
+        </div>
+      </aside>
+
+      <!-- Left & Right Split Editor -->
+      <div class="split-panes">
+        <!-- Left Pane: Voice & Raw Input -->
+        <section class="editor-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="pane-tag raw">左栏 · 口述原文</span>
+              <select class="level-pill" id="sectionLevelSelect" title="选择当前节点级别（支持 1–6 级）">
+                <option value="1">一级</option>
+                <option value="2">二级</option>
+                <option value="3">三级</option>
+                <option value="4">四级</option>
+                <option value="5">五级</option>
+                <option value="6">六级</option>
+              </select>
+              <input type="text" class="section-name-input" id="sectionTitleInput" placeholder="当前章节标题" />
+            </div>
+            <div class="footer-right">
+              <button class="btn btn-ghost" id="clearRawBtn" style="height:28px;font-size:12px;">清空</button>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="section-note-box" id="sectionNoteBox">
+              <div class="section-note-header">
+                <span>📌 本节写作说明（这一节要讲什么 / 要点提示）</span>
+                <button class="note-toggle-btn" id="toggleNoteBtn" type="button">收起</button>
+              </div>
+              <textarea
+                class="section-note-input"
+                id="sectionNoteInput"
+                rows="2"
+                placeholder="导入大纲时附带的说明会自动显示在这里；你也可以随时填写或粘贴这一节需要覆盖的要点，会自动撑开完整显示..."
+              ></textarea>
+            </div>
+            <textarea
+              class="editor-area"
+              id="rawTextarea"
+              placeholder="点击下方「开始录音转写」直接口述这一节的想法（也支持直接用键盘或系统语音听写输入）...&#10;&#10;你可以想到哪说到哪，不用顾忌口语、重复或语序，说完点「立即整理到右侧」即可生成清晰成稿。"
+            ></textarea>
+            <div class="voice-banner" id="voiceBanner">
+              <span class="pulse"></span>
+              <span id="voiceInterimText">正在聆听你的口述...</span>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <div class="footer-left">
+              <button class="mic-btn" id="micBtn">🎙 开始录音转写</button>
+              <select class="style-select" id="voiceModeSelect" style="height:32px;font-size:12px;" title="选择语音识别引擎">
+                <option value="gemini">Gemini 高精度录音（带词典）</option>
+                <option value="browser">浏览器实时上屏</option>
+              </select>
+              <button class="btn" id="uploadAudioBtn" style="height:32px;font-size:12px;" title="上传手机或电脑录音文件，由 Gemini 转成原文并整理">📎 传录音</button>
+              <input type="file" id="uploadAudioFile" accept="audio/*" style="display:none" />
+              <span class="word-count" id="rawCount">0 字</span>
+            </div>
+            <div class="footer-right">
+              <button class="btn btn-primary" id="polishNowBtn">立即整理到右侧 →</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Pane: AI Polished Result -->
+        <section class="editor-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="pane-tag polished">右栏 · 大模型整理成稿</span>
+              <span class="word-count" id="aiStatusLabel">待整理</span>
+            </div>
+            <div class="footer-right">
+              <button class="btn btn-ghost" id="togglePreviewBtn" style="height:28px;font-size:12px;">排版预览</button>
+              <button class="btn" id="copyRightBtn" style="height:28px;font-size:12px;">复制本节</button>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <textarea
+              class="editor-area"
+              id="polishedTextarea"
+              placeholder="右侧将实时呈现大模型整理后的高质量成稿，你也可以直接在这里手动修改微调..."
+            ></textarea>
+            <div class="preview-area" id="previewArea"></div>
+          </div>
+
+          <div class="quick-prompt-bar">
+            <input type="text" id="refineInput" placeholder="对右侧结果不满意？输入微调要求，例如：更克制一点 / 分成三段 / 保留我举的例子..." />
+            <button class="btn" id="refineBtn">微调</button>
+          </div>
+
+          <div class="card-footer">
+            <div class="footer-left">
+              <button class="chip-btn" data-refine="更精炼，删掉多余修饰，保留核心观点">更精炼</button>
+              <button class="chip-btn" data-refine="更书面、更克制，适合放进企业正式文档">更正式</button>
+              <button class="chip-btn" data-refine="理顺逻辑，用小标题或分点清晰呈现">分条理</button>
+              <button class="chip-btn" data-refine="保留我的原话质感，不要写成公文套话">保原味</button>
+            </div>
+            <div class="footer-right">
+              <span class="word-count" id="polishedCount">0 字</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: API Settings -->
+  <div class="modal-backdrop" id="apiModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>大模型 API 设置</h3>
+        <button class="icon-btn" id="closeApiModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>服务商类型</label>
+          <select id="apiProvider">
+            <option value="gemini">Google Gemini API（推荐）</option>
+            <option value="openai">OpenAI 兼容接口（DeepSeek / 通义千问 / Kimi / OpenAI / Ollama）</option>
+          </select>
+        </div>
+
+        <div class="field" id="baseUrlField" style="display:none;">
+          <label>接口地址（Base URL）</label>
+          <input type="text" id="apiBaseUrl" placeholder="例如：https://api.deepseek.com/v1" />
+          <div class="field-hint">兼容 `/chat/completions` 的接口地址，末尾无需加 `/chat/completions`。</div>
+        </div>
+
+        <div class="field">
+          <label>API Key</label>
+          <input type="password" id="apiKeyInput" placeholder="粘贴你的 API Key（仅保存在当前浏览器本地）" />
+        </div>
+
+        <div class="field">
+          <label>模型名称（Model）</label>
+          <input type="text" id="apiModelInput" placeholder="例如：gemini-3.5-flash-lite" />
+          <div class="field-hint" id="modelHint">Gemini 常用：`gemini-3.5-flash-lite`（快、适合实时整理）。</div>
+        </div>
+
+        <div class="field">
+          <label>专属专有名词词典（录音转写与整理时优先纠正这些词）</label>
+          <textarea id="glossaryInput" rows="2" placeholder="用逗号或顿号分隔，例如：创德、Chairborne、企训、德、仁、义、礼、智、三心三力、Mypallet"></textarea>
+          <div class="field-hint">填入公司名、品牌名、人名、行业术语，可大幅提升中文与中英混排识别准确率。</div>
+        </div>
+
+        <div class="field">
+          <label>自定义整理提示词（选用“自定义提示词”风格时生效）</label>
+          <textarea id="customPromptInput" rows="4" placeholder="例如：请把我的语音口述整理成朴实、克制、有说服力的企业蓝皮书正文，去掉口头禅，忠实保留我的核心观点与案例，不要编造事实，也不要写空洞的官话套话。"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancelApiBtn">取消</button>
+        <button class="btn btn-primary" id="saveApiBtn">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Batch Edit Outline -->
+  <div class="modal-backdrop" id="outlineModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>批量编辑当前大纲</h3>
+        <button class="icon-btn" id="closeOutlineModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>每行一个大纲节点（`#` 到 `######` 代表 1 到 6 级）</label>
+          <textarea id="outlineBatchInput" rows="14"></textarea>
+          <div class="field-hint">已有同名章节的口述内容与成稿会自动保留，不会丢失。</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancelOutlineBtn">取消</button>
+        <button class="btn btn-primary" id="saveOutlineBtn">应用大纲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import New Outline(s) -->
+  <div class="modal-backdrop" id="importModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>导入大纲（支持导入多套）</h3>
+        <button class="icon-btn" id="closeImportModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label>方式一：直接选择文件导入（支持 .md / .txt / .docx，可一次多选）</label>
+          <input type="file" id="importOutlineFiles" accept=".md,.txt,.docx" multiple />
+          <div class="field-hint">每个文件会自动创建为一套独立大纲，随时在左上角下拉框切换。</div>
+        </div>
+
+        <div class="field">
+          <label>大纲标题下方的文字如何处理</label>
+          <select id="importBodyMode">
+            <option value="note" selected>作为「本节写作说明」显示在左栏最上方（推荐）</option>
+            <option value="none">仅提取大纲标题（忽略标题下方文字）</option>
+            <option value="raw">导入到左侧「口述原文区」</option>
+          </select>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+
+        <div class="field">
+          <label>方式二：粘贴文字创建一套新大纲</label>
+          <input type="text" id="pasteOutlineName" placeholder="给这套大纲起个名字，例如：年度演讲稿 / 产品介绍" style="margin-bottom:8px;" />
+          <textarea id="pasteOutlineText" rows="8" placeholder="直接粘贴大纲，标题下面的文字默认自动成为「本节写作说明」：&#10;# 第一章 行业现状&#10;## 第一节 客户核心痛点&#10;说明本节要讲哪些真实场景与痛点。&#10;## 第二节 我们的判断&#10;说明为什么我们押注非标定制。"></textarea>
+          <div class="field-hint">支持 Markdown（# ~ ######）或中文/数字编号大纲（第一章 / 第一节 / 一、 / 1. / 1.1），每个标题下的文字默认自动放进左栏最上方的「本节写作说明」。</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancelImportBtn">取消</button>
+        <button class="btn btn-primary" id="confirmPasteOutlineBtn">创建粘贴的大纲</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="level-guides" id="levelGuides"></div>
+  <div class="drop-indicator" id="dropIndicator"></div>
+  <div class="drag-ghost" id="dragGhost"></div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'chairborne_voice_studio_v1';
+    const API_KEY_STORAGE = 'chairborne_voice_studio_api_v1';
+
+    const DEFAULT_SECTIONS = [
+      { id: 's1', level: 1, title: '第一章 我们是谁', raw: '', polished: '' },
+      { id: 's1-1', level: 2, title: '第一节 名称、标识与颜色', raw: '', polished: '' },
+      { id: 's1-2', level: 2, title: '第二节 我们做什么', raw: '', polished: '' },
+      { id: 's1-3', level: 2, title: '第三节 我们服务谁', raw: '', polished: '' },
+      { id: 's1-4', level: 2, title: '第四节 我们凭什么交付', raw: '', polished: '' },
+      { id: 's2', level: 1, title: '第二章 我们信什么', raw: '', polished: '' },
+      { id: 's2-1', level: 2, title: '第一节 信仰', raw: '', polished: '' },
+      { id: 's2-2', level: 2, title: '第二节 使命', raw: '我们的使命是：基于技术，为全球制造业企业提升物流效率。', polished: '我们的使命是：基于技术，为全球制造业企业提升物流效率。' },
+      { id: 's2-3', level: 2, title: '第三节 愿景', raw: '', polished: '' },
+      { id: 's2-4', level: 2, title: '第四节 核心价值观', raw: '', polished: '' },
+      { id: 's2-5', level: 2, title: '第五节 企训', raw: '', polished: '' },
+      { id: 's2-6', level: 2, title: '第六节 认识', raw: '', polished: '' },
+      { id: 's3', level: 1, title: '第三章 我们如何成长', raw: '', polished: '' },
+      { id: 's3-1', level: 2, title: '第一节 职业成功的要素', raw: '', polished: '' },
+      { id: 's3-2', level: 2, title: '第二节 个人成功计划', raw: '', polished: '' },
+      { id: 's3-3', level: 2, title: '第三节 人才模型', raw: '', polished: '' },
+      { id: 's3-4', level: 2, title: '第四节 行为准则', raw: '', polished: '' },
+    ];
+
+    const STYLE_PROMPTS = {
+      bluebook: '你是一位极高水准的中文商业与组织写作编辑。请把用户针对该大纲节点的口语化语音草稿，整理成可直接收入企业《蓝皮书》的高质量正文。要求：\n1. 风格朴实、克制、真诚、有思想锋芒，绝不写空洞的官话、鸡汤或套话；\n2. 忠实保留用户的核心观点、独特表达、真实案例和数字，严禁凭空编造事实；\n3. 去掉口语重复、嗯啊停顿、语序颠倒，理顺段落节奏；\n4. 直接输出整理后的正文，不要加任何“好的，以下是整理结果”之类的寒暄。',
+      clean: '你是一位专业的中文文字编辑。请把用户的语音口述草稿整理成流畅、清晰、准确的书面语。要求：\n1. 去除口头禅、重复词和语病，补全标点与合理分段；\n2. 最大限度忠实于原意与原话质感，不额外发挥、不改变立场；\n3. 直接输出整理后的正文，不要附加解释。',
+      structured: '你是一位逻辑极强的结构化写作编辑。请把用户的语音口述草稿整理成层次分明、重点突出的成稿。要求：\n1. 提炼核心主旨，必要时使用清晰的 Markdown 小标题、加粗关键词或分点列表；\n2. 忠实于用户原意，不编造事实；\n3. 直接输出整理后的内容，不要附加寒暄。',
+    };
+
+    const DEFAULT_GLOSSARY = '创德、Chairborne、企训、德、仁、义、礼、智、三心三力、Mypallet、中粮、正大、嘉吉、抚顺、沈阳、辽宁';
+
+    let store = loadStore();
+    let apiConfig = loadApiConfig();
+    let isPreview = false;
+    let isRecording = false;
+    let recognition = null;
+    let autoPolishTimer = null;
+    let currentAbortController = null;
+
+    // DOM Elements
+    const outlinePane = document.getElementById('outlinePane');
+    const outlineSelect = document.getElementById('outlineSelect');
+    const numberingSelect = document.getElementById('numberingSelect');
+    const outlineList = document.getElementById('outlineList');
+    const sectionLevelSelect = document.getElementById('sectionLevelSelect');
+    const sectionTitleInput = document.getElementById('sectionTitleInput');
+    const sectionNoteBox = document.getElementById('sectionNoteBox');
+    const toggleNoteBtn = document.getElementById('toggleNoteBtn');
+    const sectionNoteInput = document.getElementById('sectionNoteInput');
+    const rawTextarea = document.getElementById('rawTextarea');
+
+    function autoResizeNote() {
+      if (sectionNoteBox.classList.contains('collapsed')) return;
+      sectionNoteInput.style.height = 'auto';
+      const maxH = Math.max(220, Math.floor(window.innerHeight * 0.38));
+      const nextH = Math.min(Math.max(44, sectionNoteInput.scrollHeight + 4), maxH);
+      sectionNoteInput.style.height = `${nextH}px`;
+    }
+
+    toggleNoteBtn.addEventListener('click', () => {
+      const collapsed = sectionNoteBox.classList.toggle('collapsed');
+      toggleNoteBtn.textContent = collapsed ? '展开' : '收起';
+      if (!collapsed) autoResizeNote();
+    });
+    window.addEventListener('resize', autoResizeNote);
+    const polishedTextarea = document.getElementById('polishedTextarea');
+    const previewArea = document.getElementById('previewArea');
+    const rawCount = document.getElementById('rawCount');
+    const polishedCount = document.getElementById('polishedCount');
+    const micBtn = document.getElementById('micBtn');
+    const voiceBanner = document.getElementById('voiceBanner');
+    const voiceInterimText = document.getElementById('voiceInterimText');
+    const aiStatusLabel = document.getElementById('aiStatusLabel');
+    const styleSelect = document.getElementById('styleSelect');
+    const autoPolishToggle = document.getElementById('autoPolishToggle');
+    const apiStatusBadge = document.getElementById('apiStatusBadge');
+    const apiStatusText = document.getElementById('apiStatusText');
+    const refineInput = document.getElementById('refineInput');
+
+    function loadStore() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // New multi-outline format
+          if (parsed && Array.isArray(parsed.outlines) && parsed.outlines.length > 0) {
+            return parsed;
+          }
+          // Seamless migration from v1 single-outline format
+          if (parsed && Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+            const migrated = {
+              activeOutlineId: 'outline-default',
+              outlines: [{
+                id: 'outline-default',
+                name: '蓝皮书',
+                activeId: parsed.activeId || parsed.sections[0].id,
+                sections: parsed.sections,
+              }],
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        }
+      } catch (e) {}
+      return {
+        activeOutlineId: 'outline-default',
+        outlines: [{
+          id: 'outline-default',
+          name: '蓝皮书',
+          activeId: 's2-2',
+          sections: JSON.parse(JSON.stringify(DEFAULT_SECTIONS)),
+        }],
+      };
+    }
+
+    function getCurrentOutline() {
+      return store.outlines.find(o => o.id === store.activeOutlineId) || store.outlines[0];
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    }
+
+    function loadApiConfig() {
+      try {
+        const raw = localStorage.getItem(API_KEY_STORAGE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Auto-migrate deprecated default model
+          if (parsed.provider === 'gemini' && parsed.model === 'gemini-2.5-flash') {
+            parsed.model = 'gemini-3.5-flash-lite';
+            localStorage.setItem(API_KEY_STORAGE, JSON.stringify(parsed));
+          }
+          if (!parsed.glossary) parsed.glossary = DEFAULT_GLOSSARY;
+          return parsed;
+        }
+      } catch (e) {}
+      return {
+        provider: 'gemini',
+        baseUrl: 'https://api.deepseek.com/v1',
+        apiKey: '',
+        model: 'gemini-3.5-flash-lite',
+        glossary: DEFAULT_GLOSSARY,
+        customPrompt: '请把我的语音口述整理成朴实、克制、有说服力的正文，去掉口头禅，忠实保留我的核心观点与案例，不要编造事实。'
+      };
+    }
+
+    function saveApiConfig() {
+      localStorage.setItem(API_KEY_STORAGE, JSON.stringify(apiConfig));
+      renderApiBadge();
+    }
+
+    function renderApiBadge() {
+      if (apiConfig.apiKey && apiConfig.apiKey.trim()) {
+        apiStatusBadge.classList.add('connected');
+        apiStatusText.textContent = `${apiConfig.provider === 'gemini' ? 'Gemini' : 'OpenAI接口'} · ${apiConfig.model}`;
+      } else {
+        apiStatusBadge.classList.remove('connected');
+        apiStatusText.textContent = '未配置 API（本地轻整理）';
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function getActiveSection() {
+      const outline = getCurrentOutline();
+      return outline.sections.find(s => s.id === outline.activeId) || outline.sections[0];
+    }
+
+    function renderOutlineSwitcher() {
+      outlineSelect.innerHTML = '';
+      store.outlines.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.id;
+        opt.textContent = `${o.name}（${o.sections.length}节）`;
+        if (o.id === store.activeOutlineId) opt.selected = true;
+        outlineSelect.appendChild(opt);
+      });
+    }
+
+    const MAX_LEVEL = 6;
+    function clampLevel(lv) {
+      const n = parseInt(lv, 10) || 2;
+      return Math.max(1, Math.min(MAX_LEVEL, n));
+    }
+
+    function toChineseNum(n) {
+      const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+      if (n <= 10) return n === 10 ? '十' : digits[n];
+      if (n < 20) return '十' + digits[n % 10];
+      if (n < 100) {
+        const tens = Math.floor(n / 10);
+        const ones = n % 10;
+        return digits[tens] + '十' + (ones ? digits[ones] : '');
+      }
+      return String(n);
+    }
+
+    function toCircledNum(n) {
+      if (n >= 1 && n <= 20) return String.fromCharCode(0x245F + n);
+      return `(${n})`;
+    }
+
+    function stripManualPrefix(title) {
+      return String(title || '').replace(
+        /^(?:第[一二三四五六七八九十百0-9]+[章节部篇]\s*|[一二三四五六七八九十]+[、\.．]\s*|[（(][一二三四五六七八九十0-9]+[)）]\s*|\d+(?:\.\d+)*[\.、．]?\s+|[①-⑳]\s*)/,
+        ''
+      ).trim() || title;
+    }
+
+    function computeOutlineNumbers(sections, scheme) {
+      if (!scheme || scheme === 'none') {
+        return sections.map(() => '');
+      }
+      const counters = [0, 0, 0, 0, 0, 0];
+      return sections.map(sec => {
+        const lv = clampLevel(sec.level);
+        counters[lv - 1]++;
+        for (let i = lv; i < MAX_LEVEL; i++) counters[i] = 0;
+
+        if (scheme === 'decimal') {
+          const parts = [];
+          for (let i = 0; i < lv; i++) parts.push(Math.max(1, counters[i]));
+          return parts.join('.');
+        }
+        if (scheme === 'book') {
+          const c = counters[lv - 1];
+          if (lv === 1) return `第${toChineseNum(c)}章`;
+          if (lv === 2) return `第${toChineseNum(c)}节`;
+          if (lv === 3) return `${toChineseNum(c)}、`;
+          if (lv === 4) return `（${toChineseNum(c)}）`;
+          if (lv === 5) return `${c}.`;
+          return `(${c})`;
+        }
+        if (scheme === 'official') {
+          const c = counters[lv - 1];
+          if (lv === 1) return `${toChineseNum(c)}、`;
+          if (lv === 2) return `（${toChineseNum(c)}）`;
+          if (lv === 3) return `${c}.`;
+          if (lv === 4) return `（${c}）`;
+          if (lv === 5) return toCircledNum(c);
+          return String.fromCharCode(96 + ((c - 1) % 26 + 1)) + '.';
+        }
+        if (scheme === 'simple') {
+          const c = counters[lv - 1];
+          if (lv === 1) return String(c).padStart(2, '0');
+          if (lv === 2) return `${c}.`;
+          if (lv === 3) return `(${c})`;
+          if (lv === 4) return toCircledNum(c);
+          return '·';
+        }
+        return '';
+      });
+    }
+
+    function getDisplayTitle(sec, numPrefix, scheme) {
+      if (!scheme || scheme === 'none' || !numPrefix) return sec.title;
+      const clean = stripManualPrefix(sec.title);
+      const sep = /[、）)]$/.test(numPrefix) ? '' : ' ';
+      return `${numPrefix}${sep}${clean}`;
+    }
+
+    let editingOutlineItemId = null;
+    let newlyCreatedItemId = null;
+
+    function isSectionEmpty(sec) {
+      return !(sec.raw && sec.raw.trim()) && !(sec.polished && sec.polished.trim());
+    }
+
+    function deleteOutlineNodeByIndex(idx) {
+      const outline = getCurrentOutline();
+      if (outline.sections.length <= 1) {
+        showToast('至少需要保留一个大纲节点');
+        return false;
+      }
+      const sec = outline.sections[idx];
+      // If node has written content, confirm before deleting; if empty, delete instantly!
+      if (!isSectionEmpty(sec)) {
+        if (!confirm(`「${sec.title}」里已有口述或整理内容，确定要删除吗？`)) {
+          return false;
+        }
+      }
+      outline.sections.splice(idx, 1);
+      if (outline.activeId === sec.id) {
+        outline.activeId = outline.sections[Math.max(0, idx - 1)].id;
+      }
+      if (editingOutlineItemId === sec.id) editingOutlineItemId = null;
+      if (newlyCreatedItemId === sec.id) newlyCreatedItemId = null;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      return true;
+    }
+
+    function startInlineEdit(secId, isNew = false) {
+      editingOutlineItemId = secId;
+      newlyCreatedItemId = isNew ? secId : null;
+      renderOutline();
+      const inp = outlineList.querySelector('.outline-inline-input');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }
+
+    const levelGuides = document.getElementById('levelGuides');
+    const dropIndicator = document.getElementById('dropIndicator');
+    const dragGhost = document.getElementById('dragGhost');
+    let dragState = null;
+
+    const LEVEL_BASE_OFFSET = 20; // list left padding (8) + item left border/padding (12)
+    const LEVEL_STEP_PX = 16;
+
+    // Build 6 vertical level alignment guide lines
+    for (let lv = 1; lv <= MAX_LEVEL; lv++) {
+      const line = document.createElement('div');
+      line.className = 'level-guide-line';
+      line.dataset.lv = String(lv);
+      line.dataset.label = String(lv);
+      line.style.left = `${LEVEL_BASE_OFFSET + (lv - 1) * LEVEL_STEP_PX}px`;
+      levelGuides.appendChild(line);
+    }
+
+    function renderOutline() {
+      renderOutlineSwitcher();
+      const outline = getCurrentOutline();
+      const scheme = outline.numbering || 'book';
+      numberingSelect.value = scheme;
+      const numbers = computeOutlineNumbers(outline.sections, scheme);
+      outlineList.innerHTML = '';
+      outline.sections.forEach((sec, idx) => {
+        const lv = clampLevel(sec.level);
+        const numPrefix = numbers[idx];
+        const cleanTitle = (scheme && scheme !== 'none') ? stripManualPrefix(sec.title) : sec.title;
+        const item = document.createElement('div');
+        item.className = `outline-item level-${lv}${sec.id === outline.activeId ? ' active' : ''}`;
+        item.dataset.idx = String(idx);
+        const statusCls = sec.polished.trim() ? 'done' : (sec.raw.trim() ? 'draft' : '');
+
+        if (editingOutlineItemId === sec.id) {
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.className = 'outline-inline-input';
+          inp.value = sec.title;
+          let committed = false;
+          const commit = (save) => {
+            if (committed) return;
+            committed = true;
+            const wasNew = newlyCreatedItemId === sec.id;
+            newlyCreatedItemId = null;
+            if (!save && wasNew && isSectionEmpty(sec) && outline.sections.length > 1) {
+              deleteOutlineNodeByIndex(idx);
+              return;
+            }
+            if (save) {
+              const v = inp.value.trim();
+              if (!v && isSectionEmpty(sec) && outline.sections.length > 1) {
+                deleteOutlineNodeByIndex(idx);
+                return;
+              }
+              if (v) sec.title = v;
+              saveState();
+            }
+            editingOutlineItemId = null;
+            renderOutline();
+            renderActiveSection();
+          };
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit(true);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              commit(false);
+            } else if (e.key === 'Tab') {
+              e.preventDefault();
+              sec.level = clampLevel(sec.level + (e.shiftKey ? -1 : 1));
+              const v = inp.value.trim();
+              if (v) sec.title = v;
+              saveState();
+              renderOutline();
+              const nextInp = outlineList.querySelector('.outline-inline-input');
+              if (nextInp) nextInp.focus();
+            }
+          });
+          inp.addEventListener('blur', () => commit(true));
+          inp.addEventListener('click', (e) => e.stopPropagation());
+          item.appendChild(inp);
+        } else {
+          const numHtml = numPrefix ? `<span class="auto-num">${escapeHtml(numPrefix)}</span>` : `<span class="level-badge">L${lv}</span>`;
+          item.innerHTML = `
+            ${numHtml}
+            <span class="outline-item-title" title="双击改名 · 拖拽上下排序或左右升降级 · Delete 删除">${escapeHtml(cleanTitle)}</span>
+            <span class="status-dot ${statusCls}" title="${statusCls === 'done' ? '已整理成稿' : statusCls === 'draft' ? '已有口述草稿' : '空白'}"></span>
+          `;
+
+          item.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            outline.activeId = sec.id;
+            saveState();
+            renderActiveSection();
+            startInlineEdit(sec.id);
+          });
+
+          item.addEventListener('click', () => {
+            if (dragState && dragState.moved) return;
+            outline.activeId = sec.id;
+            saveState();
+            renderOutline();
+            renderActiveSection();
+          });
+
+          // Pointer-based drag: vertical = reorder, horizontal = indent/outdent level
+          item.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0 || editingOutlineItemId) return;
+            dragState = {
+              fromIdx: idx,
+              secId: sec.id,
+              startX: e.clientX,
+              startY: e.clientY,
+              startLevel: lv,
+              targetIdx: idx,
+              targetLevel: lv,
+              moved: false,
+              el: item,
+              title: cleanTitle,
+            };
+          });
+        }
+        outlineList.appendChild(item);
+      });
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragState) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      const listRect = outlineList.getBoundingClientRect();
+
+      if (!dragState.moved) {
+        if (Math.hypot(dx, dy) < 6) return;
+        dragState.moved = true;
+        dragState.el.classList.add('dragging');
+        dragGhost.style.display = 'inline-flex';
+        levelGuides.style.display = 'block';
+        levelGuides.style.top = `${listRect.top}px`;
+        levelGuides.style.left = `${listRect.left}px`;
+        levelGuides.style.width = `${listRect.width}px`;
+        levelGuides.style.height = `${listRect.height}px`;
+      }
+
+      // Snap to nearest level guide line based on dragged virtual left edge
+      const startGuideX = listRect.left + LEVEL_BASE_OFFSET + (dragState.startLevel - 1) * LEVEL_STEP_PX;
+      const virtualX = startGuideX + dx;
+      const rawLevel = Math.round((virtualX - (listRect.left + LEVEL_BASE_OFFSET)) / LEVEL_STEP_PX) + 1;
+      const targetLevel = clampLevel(rawLevel);
+      dragState.targetLevel = targetLevel;
+
+      // Highlight the snapped vertical guide line
+      Array.from(levelGuides.children).forEach(gl => {
+        gl.classList.toggle('active', Number(gl.dataset.lv) === targetLevel);
+      });
+
+      // Update floating ghost pill
+      const lvNames = ['', '一级', '二级', '三级', '四级', '五级', '六级'];
+      dragGhost.innerHTML = `<span class="ghost-lv">${lvNames[targetLevel]}</span><span>${escapeHtml(dragState.title)}</span>`;
+      dragGhost.style.left = `${e.clientX + 14}px`;
+      dragGhost.style.top = `${e.clientY - 14}px`;
+
+      // Compute vertical drop index across outline items
+      const items = Array.from(outlineList.querySelectorAll('.outline-item'));
+      let insertIdx = items.length;
+      let indicatorY = listRect.bottom;
+
+      for (let i = 0; i < items.length; i++) {
+        const rect = items[i].getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        if (e.clientY < mid) {
+          insertIdx = i;
+          indicatorY = rect.top - 1;
+          break;
+        }
+        indicatorY = rect.bottom + 1;
+      }
+
+      dragState.targetIdx = insertIdx;
+      const snappedX = LEVEL_BASE_OFFSET + (targetLevel - 1) * LEVEL_STEP_PX;
+      dropIndicator.style.display = 'block';
+      dropIndicator.style.top = `${indicatorY}px`;
+      dropIndicator.style.left = `${listRect.left + snappedX}px`;
+      dropIndicator.style.width = `${Math.max(60, listRect.width - snappedX - 10)}px`;
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!dragState) return;
+      const st = dragState;
+      dragState = null;
+      levelGuides.style.display = 'none';
+      dropIndicator.style.display = 'none';
+      dragGhost.style.display = 'none';
+      if (st.el) st.el.classList.remove('dragging');
+      if (!st.moved) return;
+
+      const outline = getCurrentOutline();
+      const [movedSec] = outline.sections.splice(st.fromIdx, 1);
+      if (!movedSec) return;
+      movedSec.level = st.targetLevel;
+      let destIdx = st.targetIdx;
+      if (destIdx > st.fromIdx) destIdx--;
+      destIdx = Math.max(0, Math.min(outline.sections.length, destIdx));
+      outline.sections.splice(destIdx, 0, movedSec);
+      outline.activeId = movedSec.id;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+    });
+
+    // Global keyboard Delete / Backspace to delete active outline node when not typing in an input
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const activeEl = document.activeElement;
+      const tag = activeEl ? activeEl.tagName : '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
+        return;
+      }
+      if (document.querySelector('.modal-backdrop.open')) return;
+      const outline = getCurrentOutline();
+      const idx = outline.sections.findIndex(s => s.id === outline.activeId);
+      if (idx >= 0) {
+        e.preventDefault();
+        deleteOutlineNodeByIndex(idx);
+      }
+    });
+
+    function renderActiveSection() {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sectionLevelSelect.value = String(clampLevel(sec.level));
+      sectionTitleInput.value = sec.title;
+      sectionNoteInput.value = sec.note || '';
+      autoResizeNote();
+      rawTextarea.value = sec.raw;
+      polishedTextarea.value = sec.polished;
+      updateCounts();
+      renderPreview();
+      aiStatusLabel.textContent = sec.polished.trim() ? '已整理' : '待整理';
+    }
+
+    function updateCounts() {
+      rawCount.textContent = `${rawTextarea.value.replace(/\s/g, '').length} 字`;
+      polishedCount.textContent = `${polishedTextarea.value.replace(/\s/g, '').length} 字`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderMarkdownSimple(md) {
+      if (!md.trim()) return '<p style="color:#9aa3b5;">暂无整理结果</p>';
+      const lines = md.split('\n');
+      let html = '';
+      let inList = false;
+      lines.forEach(line => {
+        const t = line.trim();
+        if (!t) {
+          if (inList) { html += '</ul>'; inList = false; }
+          return;
+        }
+        const inline = escapeHtml(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        if (t.startsWith('### ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<h3>${inline.slice(4)}</h3>`;
+        } else if (t.startsWith('## ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<h2>${inline.slice(3)}</h2>`;
+        } else if (t.startsWith('# ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<h1>${inline.slice(2)}</h1>`;
+        } else if (t.startsWith('> ')) {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<blockquote>${inline.slice(2)}</blockquote>`;
+        } else if (/^[-*•]\s+/.test(t)) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${inline.replace(/^[-*•]\s+/, '')}</li>`;
+        } else {
+          if (inList) { html += '</ul>'; inList = false; }
+          html += `<p>${inline}</p>`;
+        }
+      });
+      if (inList) html += '</ul>';
+      return html;
+    }
+
+    function renderPreview() {
+      if (isPreview) {
+        previewArea.innerHTML = renderMarkdownSimple(polishedTextarea.value);
+      }
+    }
+
+    // Input listeners
+    sectionTitleInput.addEventListener('input', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sec.title = sectionTitleInput.value;
+      saveState();
+      renderOutline();
+    });
+
+    sectionNoteInput.addEventListener('input', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sec.note = sectionNoteInput.value;
+      autoResizeNote();
+      saveState();
+    });
+
+    rawTextarea.addEventListener('input', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sec.raw = rawTextarea.value;
+      saveState();
+      updateCounts();
+      renderOutline();
+      scheduleAutoPolish();
+    });
+
+    polishedTextarea.addEventListener('input', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sec.polished = polishedTextarea.value;
+      saveState();
+      updateCounts();
+      renderOutline();
+      renderPreview();
+    });
+
+    function scheduleAutoPolish() {
+      if (!autoPolishToggle.checked) return;
+      clearTimeout(autoPolishTimer);
+      if (rawTextarea.value.trim().length < 6) return;
+      autoPolishTimer = setTimeout(() => {
+        runPolish();
+      }, 2200);
+    }
+
+    // Voice Input: Mode 1 = Gemini Native Audio Recording, Mode 2 = Browser Web Speech API
+    const voiceModeSelect = document.getElementById('voiceModeSelect');
+    const uploadAudioBtn = document.getElementById('uploadAudioBtn');
+    const uploadAudioFile = document.getElementById('uploadAudioFile');
+    let sharedMicStream = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordTimer = null;
+    let recordSeconds = 0;
+    let audioCtx = null;
+    let voiceMonitorRaf = null;
+    let hasDetectedSpeech = false;
+    let maxRms = 0;
+    let voicedFrameCount = 0;
+    let recordStartTime = 0;
+
+    function startSpeechMonitor(stream) {
+      stopSpeechMonitor();
+      hasDetectedSpeech = false;
+      maxRms = 0;
+      voicedFrameCount = 0;
+      recordStartTime = Date.now();
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          hasDetectedSpeech = true; // fallback if AudioContext unavailable
+          return;
+        }
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        source.connect(analyser);
+        const data = new Float32Array(analyser.fftSize);
+
+        const check = () => {
+          if (!isRecording) return;
+          analyser.getFloatTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+          const rms = Math.sqrt(sum / data.length);
+          if (rms > maxRms) maxRms = rms;
+          if (rms > 0.015) {
+            voicedFrameCount++;
+            if (voicedFrameCount >= 4 && !hasDetectedSpeech) {
+              hasDetectedSpeech = true;
+              voiceInterimText.textContent = '已检测到语音，正在高清录音（说完点「停止并转写」）...';
+            }
+          }
+          voiceMonitorRaf = requestAnimationFrame(check);
+        };
+        voiceMonitorRaf = requestAnimationFrame(check);
+      } catch (e) {
+        hasDetectedSpeech = true;
+      }
+    }
+
+    function stopSpeechMonitor() {
+      if (voiceMonitorRaf) {
+        cancelAnimationFrame(voiceMonitorRaf);
+        voiceMonitorRaf = null;
+      }
+      if (audioCtx) {
+        try { audioCtx.close(); } catch (e) {}
+        audioCtx = null;
+      }
+    }
+
+    async function getOrReuseMicStream() {
+      // Reuse existing live microphone stream so the browser never re-prompts permission
+      if (sharedMicStream) {
+        const tracks = sharedMicStream.getAudioTracks();
+        if (tracks.length > 0 && tracks.every(t => t.readyState === 'live')) {
+          tracks.forEach(t => { t.enabled = true; });
+          return sharedMicStream;
+        }
+        sharedMicStream = null;
+      }
+      sharedMicStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      return sharedMicStream;
+    }
+
+    function muteMicStream() {
+      if (sharedMicStream) {
+        sharedMicStream.getAudioTracks().forEach(t => { t.enabled = false; });
+      }
+    }
+
+    window.addEventListener('beforeunload', () => {
+      if (sharedMicStream) {
+        sharedMicStream.getTracks().forEach(t => t.stop());
+        sharedMicStream = null;
+      }
+    });
+
+    function formatDuration(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || '');
+          const idx = res.indexOf(',');
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function transcribeAudioWithGemini(blob, mimeType, lockedSec = null) {
+      if (!apiConfig.apiKey || !apiConfig.apiKey.trim() || apiConfig.provider !== 'gemini') {
+        showToast('请先在右上角配置 Google Gemini API Key，才能使用 Gemini 高精度录音转写');
+        return;
+      }
+      const sec = lockedSec || getActiveSection();
+      voiceBanner.classList.add('active');
+      voiceInterimText.textContent = 'Gemini 正在高精度转写你的录音（结合专属词典）...';
+      try {
+        const base64Audio = await blobToBase64(blob);
+        const cleanMime = (mimeType || 'audio/webm').split(';')[0];
+        const model = encodeURIComponent(apiConfig.model || 'gemini-3.5-flash-lite');
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiConfig.apiKey.trim())}`;
+        const glossary = (apiConfig.glossary || DEFAULT_GLOSSARY).trim();
+        const prompt = `请把这段中文（或中英混排）语音忠实、准确地转写为文字原文。\n严格要求：\n1. 如果音频中没有人说话（只有静音、环境噪音、敲击声或呼吸声），请只回复：[无]，严禁编造、猜测或复述下方词典中的任何词语；\n2. 如果有人说话，请忠实还原说话人的全部意思与细节，只补全合理标点，不要擅自删改或总结；\n3. 仅在说话人确实说到相关词时，优先按以下专属词典纠正同音错别字：${glossary}；\n4. 当前创作章节是「${sec ? sec.title : ''}」；\n5. 直接输出转写文字，不要加任何开场白或解释。`;
+
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: cleanMime, data: base64Audio } },
+              ],
+            }],
+          }),
+        });
+        if (!resp.ok) {
+          const errText = await resp.text();
+          throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 160)}`);
+        }
+        const json = await resp.json();
+        const text = (json?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+        const cleanedNoSpeech = text.replace(/[\[\]【】\s。\.，,]/g, '');
+        if (!text || cleanedNoSpeech === '无' || cleanedNoSpeech === '无语音' || cleanedNoSpeech === '未检测到语音') {
+          voiceBanner.classList.remove('active');
+          showToast('未检测到有效说话声，已忽略本次空白录音');
+          return;
+        }
+
+        if (sec) {
+          const sep = (sec.raw || '').trim() ? '\n\n' : '';
+          sec.raw = (sec.raw || '').trimEnd() + sep + text;
+          saveState();
+          renderOutline();
+          const isStillActive = getActiveSection() && getActiveSection().id === sec.id;
+          if (isStillActive) {
+            rawTextarea.value = sec.raw;
+            rawTextarea.scrollTop = rawTextarea.scrollHeight;
+            updateCounts();
+          }
+          voiceBanner.classList.remove('active');
+          showToast(isStillActive ? '录音已高精度转写到左栏' : `录音已转写并保存到「${sec.title}」`);
+          if (autoPolishToggle.checked && isStillActive && sec.raw.trim().length >= 6) {
+            runPolish();
+          }
+        }
+      } catch (err) {
+        voiceBanner.classList.remove('active');
+        showToast(`录音转写失败：${err.message}`);
+      }
+    }
+
+    async function startGeminiRecording() {
+      if (!apiConfig.apiKey || !apiConfig.apiKey.trim() || apiConfig.provider !== 'gemini') {
+        showToast('请先在右上角配置 Gemini API Key，或切换为「浏览器实时上屏」');
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('当前环境不支持麦克风录音，建议使用 Chrome / Edge 打开，或使用「📎 传录音」');
+        return;
+      }
+      try {
+        const recordingSec = getActiveSection();
+        const stream = await getOrReuseMicStream();
+        const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        mediaRecorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) audioChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const durationMs = Date.now() - recordStartTime;
+          const spoke = hasDetectedSpeech;
+          stopSpeechMonitor();
+          muteMicStream();
+          clearInterval(recordTimer);
+          const actualMime = mediaRecorder.mimeType || mimeType || 'audio/webm';
+          const blob = new Blob(audioChunks, { type: actualMime });
+          if (durationMs < 500 || !spoke || blob.size < 1000) {
+            voiceBanner.classList.remove('active');
+            showToast('未检测到说话声，已忽略本次空白录音');
+            return;
+          }
+          transcribeAudioWithGemini(blob, actualMime, recordingSec);
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        startSpeechMonitor(stream);
+        recordSeconds = 0;
+        micBtn.classList.add('recording');
+        micBtn.textContent = '⏹ 停止并转写 (00:00)';
+        voiceBanner.classList.add('active');
+        voiceInterimText.textContent = '麦克风已就绪，请开口说话（未说话将自动忽略）...';
+        recordTimer = setInterval(() => {
+          recordSeconds++;
+          micBtn.textContent = `⏹ 停止并转写 (${formatDuration(recordSeconds)})`;
+        }, 1000);
+      } catch (err) {
+        showToast(`无法开启麦克风：${err.message}`);
+      }
+    }
+
+    function stopGeminiRecording() {
+      isRecording = false;
+      clearInterval(recordTimer);
+      micBtn.classList.remove('recording');
+      micBtn.textContent = '🎙 开始录音转写';
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    uploadAudioBtn.addEventListener('click', () => uploadAudioFile.click());
+    uploadAudioFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      transcribeAudioWithGemini(file, file.type || 'audio/mp4');
+      uploadAudioFile.value = '';
+    });
+
+    // Browser Web Speech API fallback
+    function initSpeechRecognition() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return null;
+      const rec = new SpeechRecognition();
+      rec.lang = 'zh-CN';
+      rec.continuous = true;
+      rec.interimResults = true;
+
+      rec.onstart = () => {
+        isRecording = true;
+        micBtn.classList.add('recording');
+        micBtn.textContent = '⏹ 停止语音输入';
+        voiceBanner.classList.add('active');
+        voiceInterimText.textContent = '正在聆听，请直接开口讲述...';
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        let finalText = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const transcript = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalText += transcript;
+          } else {
+            interim += transcript;
+          }
+        }
+        if (interim) {
+          voiceInterimText.textContent = `识别中：${interim}`;
+        }
+        if (finalText) {
+          const sep = rawTextarea.value && !/[，。！？\n]$/.test(rawTextarea.value) ? '，' : '';
+          rawTextarea.value += sep + finalText;
+          rawTextarea.scrollTop = rawTextarea.scrollHeight;
+          const sec = getActiveSection();
+          if (sec) {
+            sec.raw = rawTextarea.value;
+            saveState();
+            updateCounts();
+            renderOutline();
+          }
+          voiceInterimText.textContent = '已写入左侧，请继续讲述...';
+          scheduleAutoPolish();
+        }
+      };
+
+      rec.onerror = (event) => {
+        if (event.error === 'not-allowed') {
+          showToast('浏览器未授予麦克风权限，请在地址栏允许麦克风访问');
+        } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+          showToast(`语音识别提示：${event.error}`);
+        }
+      };
+
+      rec.onend = () => {
+        if (isRecording) {
+          try { rec.start(); } catch (e) {}
+        } else {
+          micBtn.classList.remove('recording');
+          micBtn.textContent = '🎙 开始录音转写';
+          voiceBanner.classList.remove('active');
+        }
+      };
+
+      return rec;
+    }
+
+    micBtn.addEventListener('click', () => {
+      const mode = voiceModeSelect.value;
+      if (mode === 'gemini') {
+        if (isRecording) {
+          stopGeminiRecording();
+        } else {
+          startGeminiRecording();
+        }
+        return;
+      }
+
+      if (!recognition) recognition = initSpeechRecognition();
+      if (!recognition) {
+        showToast('当前浏览器不支持实时识别，请切换到「Gemini 高精度录音」模式');
+        return;
+      }
+      if (isRecording) {
+        isRecording = false;
+        recognition.stop();
+        micBtn.classList.remove('recording');
+        micBtn.textContent = '🎙 开始录音转写';
+        voiceBanner.classList.remove('active');
+        if (autoPolishToggle.checked && rawTextarea.value.trim().length >= 6) {
+          runPolish();
+        }
+      } else {
+        try {
+          recognition.start();
+        } catch (e) {
+          showToast('无法启动麦克风，请检查浏览器权限');
+        }
+      }
+    });
+
+    // AI Polish Engine
+    function localLightPolish(text) {
+      let cleaned = text
+        .replace(/(那个|就是说|然后呢|嗯+|啊+|呃+|怎么说呢)[，,、\s]*/g, '')
+        .replace(/[，,]{2,}/g, '，')
+        .replace(/[。\.]{2,}/g, '。')
+        .trim();
+      if (cleaned && !/[。！？!?]$/.test(cleaned)) cleaned += '。';
+      const sentences = cleaned.split(/(?<=[。！？])/).map(s => s.trim()).filter(Boolean);
+      const paragraphs = [];
+      for (let i = 0; i < sentences.length; i += 3) {
+        paragraphs.push(sentences.slice(i, i + 3).join(''));
+      }
+      return paragraphs.join('\n\n') + '\n\n> 💡 当前为「本地轻整理演示模式」（仅做去口语与分段）。点击右上角「未配置 API」填入 Gemini 或 DeepSeek 等 API Key 后，即可启用真正的大模型实时深度整理。';
+    }
+
+    async function runPolish(extraInstruction = '') {
+      const sec = getActiveSection();
+      if (!sec) return;
+      const rawText = rawTextarea.value.trim();
+      if (!rawText) {
+        showToast('请先在左侧口述或输入内容');
+        return;
+      }
+
+      if (currentAbortController) currentAbortController.abort();
+      currentAbortController = new AbortController();
+
+      // Offline fallback if no API key configured
+      if (!apiConfig.apiKey || !apiConfig.apiKey.trim()) {
+        aiStatusLabel.textContent = '本地轻整理完成';
+        const result = localLightPolish(rawText);
+        sec.polished = result;
+        polishedTextarea.value = result;
+        saveState();
+        updateCounts();
+        renderOutline();
+        renderPreview();
+        return;
+      }
+
+      const styleKey = styleSelect.value;
+      const glossaryLine = (apiConfig.glossary || '').trim()
+        ? `\n\n【专属专有名词词典（请严格按此拼写纠正同音错别字）】\n${apiConfig.glossary.trim()}`
+        : '';
+      const sysPrompt = (styleKey === 'custom'
+        ? (apiConfig.customPrompt || STYLE_PROMPTS.bluebook)
+        : STYLE_PROMPTS[styleKey]) + glossaryLine;
+
+      let userPrompt = `【当前大纲章节】${sec.title}`;
+      if (sec.note && sec.note.trim()) {
+        userPrompt += `\n\n【本节写作说明（仅作结构与重点参考，严禁编造口述中未提及的事实）】\n${sec.note.trim()}`;
+      }
+      userPrompt += `\n\n【我的口述原文】\n${rawText}`;
+      if (extraInstruction) {
+        userPrompt += `\n\n【当前右侧已有稿件】\n${polishedTextarea.value.trim()}\n\n【本次微调要求】\n${extraInstruction}`;
+      }
+
+      const prevPolished = sec.polished || '';
+      const targetSecId = sec.id;
+      const isTargetActive = () => getActiveSection() && getActiveSection().id === targetSecId;
+
+      aiStatusLabel.textContent = '大模型整理中...';
+      polishedTextarea.value = '';
+      renderPreview();
+
+      try {
+        let fullOutput = '';
+        if (apiConfig.provider === 'gemini') {
+          const model = encodeURIComponent(apiConfig.model || 'gemini-3.5-flash-lite');
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiConfig.apiKey.trim())}`;
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: currentAbortController.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: sysPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            }),
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+          }
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const json = JSON.parse(payload);
+                const chunk = json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+                if (chunk) {
+                  fullOutput += chunk;
+                  sec.polished = fullOutput;
+                  if (isTargetActive()) {
+                    polishedTextarea.value = fullOutput;
+                    polishedTextarea.scrollTop = polishedTextarea.scrollHeight;
+                    updateCounts();
+                    renderPreview();
+                  }
+                }
+              } catch (e) {}
+            }
+          }
+        } else {
+          const base = (apiConfig.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+          const resp = await fetch(`${base}/chat/completions`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiConfig.apiKey.trim()}`,
+            },
+            signal: currentAbortController.signal,
+            body: JSON.stringify({
+              model: apiConfig.model || 'deepseek-chat',
+              stream: true,
+              messages: [
+                { role: 'system', content: sysPrompt },
+                { role: 'user', content: userPrompt },
+              ],
+            }),
+          });
+          if (!resp.ok) {
+            const errText = await resp.text();
+            throw new Error(`HTTP ${resp.status}: ${errText.slice(0, 180)}`);
+          }
+          const reader = resp.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const json = JSON.parse(payload);
+                const chunk = json?.choices?.[0]?.delta?.content || '';
+                if (chunk) {
+                  fullOutput += chunk;
+                  sec.polished = fullOutput;
+                  if (isTargetActive()) {
+                    polishedTextarea.value = fullOutput;
+                    polishedTextarea.scrollTop = polishedTextarea.scrollHeight;
+                    updateCounts();
+                    renderPreview();
+                  }
+                }
+              } catch (e) {}
+            }
+          }
+        }
+
+        sec.polished = fullOutput;
+        saveState();
+        renderOutline();
+        if (isTargetActive()) {
+          aiStatusLabel.textContent = '已整理完成';
+        } else {
+          showToast(`「${sec.title}」已整理完成`);
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        // Restore previous polished text on failure so user never loses work
+        sec.polished = prevPolished;
+        if (isTargetActive()) {
+          polishedTextarea.value = prevPolished;
+          updateCounts();
+          renderPreview();
+          aiStatusLabel.textContent = '整理失败（已恢复原稿）';
+        }
+        showToast(`调用失败：${err.message}`);
+      }
+    }
+
+    // Button Events
+    document.getElementById('polishNowBtn').addEventListener('click', () => runPolish());
+
+    document.getElementById('refineBtn').addEventListener('click', () => {
+      const val = refineInput.value.trim();
+      if (!val) return;
+      runPolish(val);
+      refineInput.value = '';
+    });
+    refineInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const val = refineInput.value.trim();
+        if (val) {
+          runPolish(val);
+          refineInput.value = '';
+        }
+      }
+    });
+
+    document.querySelectorAll('.chip-btn').forEach(btn => {
+      btn.addEventListener('click', () => runPolish(btn.dataset.refine));
+    });
+
+    document.getElementById('clearRawBtn').addEventListener('click', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      rawTextarea.value = '';
+      sec.raw = '';
+      saveState();
+      updateCounts();
+      renderOutline();
+    });
+
+    document.getElementById('togglePreviewBtn').addEventListener('click', (e) => {
+      isPreview = !isPreview;
+      e.target.textContent = isPreview ? '返回编辑' : '排版预览';
+      polishedTextarea.style.display = isPreview ? 'none' : 'block';
+      previewArea.style.display = isPreview ? 'block' : 'none';
+      renderPreview();
+    });
+
+    document.getElementById('copyRightBtn').addEventListener('click', async () => {
+      const txt = polishedTextarea.value.trim();
+      if (!txt) return showToast('右侧暂无可复制内容');
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('已复制本节成稿');
+      } catch (e) {
+        polishedTextarea.select();
+        document.execCommand('copy');
+        showToast('已复制本节成稿');
+      }
+    });
+
+    document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+      outlinePane.classList.toggle('collapsed');
+    });
+
+    numberingSelect.addEventListener('change', () => {
+      const outline = getCurrentOutline();
+      outline.numbering = numberingSelect.value;
+      saveState();
+      renderOutline();
+      showToast('已切换自动编号序列');
+    });
+
+    // Outline Switcher & Multi-Outline Management
+    outlineSelect.addEventListener('change', () => {
+      store.activeOutlineId = outlineSelect.value;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      showToast(`已切换到：${getCurrentOutline().name}`);
+    });
+
+    document.getElementById('newOutlineBtn').addEventListener('click', () => {
+      const name = prompt('请输入新大纲名称：', `新大纲 ${store.outlines.length + 1}`);
+      if (!name || !name.trim()) return;
+      const newOutline = {
+        id: 'outline-' + Date.now(),
+        name: name.trim(),
+        activeId: 'sec-1',
+        sections: [
+          { id: 'sec-1', level: 1, title: '第一部分 开篇', raw: '', polished: '' },
+          { id: 'sec-2', level: 2, title: '核心观点', raw: '', polished: '' },
+        ],
+      };
+      store.outlines.push(newOutline);
+      store.activeOutlineId = newOutline.id;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      showToast(`已新建大纲：${newOutline.name}`);
+    });
+
+    document.getElementById('renameOutlineBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      const name = prompt('重命名当前大纲：', outline.name);
+      if (!name || !name.trim()) return;
+      outline.name = name.trim();
+      saveState();
+      renderOutlineSwitcher();
+      showToast('已重命名');
+    });
+
+    document.getElementById('deleteOutlineBtn').addEventListener('click', () => {
+      if (store.outlines.length <= 1) {
+        showToast('至少需要保留一套大纲');
+        return;
+      }
+      const outline = getCurrentOutline();
+      if (!confirm(`确定删除大纲「${outline.name}」及其所有内容吗？`)) return;
+      store.outlines = store.outlines.filter(o => o.id !== outline.id);
+      store.activeOutlineId = store.outlines[0].id;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      showToast(`已删除：${outline.name}`);
+    });
+
+    // Add sibling (same level) or child (level + 1, up to 6 levels) and edit inline
+    function addOutlineNode(level, defaultTitle) {
+      const outline = getCurrentOutline();
+      const id = 's-' + Date.now();
+      const idx = outline.sections.findIndex(s => s.id === outline.activeId);
+      const newSec = { id, level: clampLevel(level), title: defaultTitle, raw: '', polished: '' };
+      outline.sections.splice(idx + 1, 0, newSec);
+      outline.activeId = id;
+      saveState();
+      renderActiveSection();
+      startInlineEdit(id, true);
+    }
+
+    document.getElementById('addSiblingBtn').addEventListener('click', () => {
+      const cur = getActiveSection();
+      const lv = cur ? clampLevel(cur.level) : 1;
+      const defaultName = lv === 1 ? '新章节' : (lv === 2 ? '新小节' : `新要点（L${lv}）`);
+      addOutlineNode(lv, defaultName);
+    });
+
+    document.getElementById('addChildBtn').addEventListener('click', () => {
+      const cur = getActiveSection();
+      const nextLv = cur ? clampLevel(cur.level + 1) : 2;
+      const defaultName = nextLv === 2 ? '新小节' : `新子项（L${nextLv}）`;
+      addOutlineNode(nextLv, defaultName);
+    });
+
+    sectionLevelSelect.addEventListener('change', () => {
+      const sec = getActiveSection();
+      if (!sec) return;
+      sec.level = clampLevel(sectionLevelSelect.value);
+      saveState();
+      renderOutline();
+      renderActiveSection();
+    });
+
+    // Batch Edit Current Outline Modal
+    const outlineModal = document.getElementById('outlineModal');
+    const outlineBatchInput = document.getElementById('outlineBatchInput');
+    document.getElementById('editOutlineBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      outlineBatchInput.value = outline.sections
+        .map(s => ('#'.repeat(s.level || 2) + ' ') + s.title)
+        .join('\n');
+      outlineModal.classList.add('open');
+    });
+    const closeOutlineModal = () => outlineModal.classList.remove('open');
+    document.getElementById('closeOutlineModal').addEventListener('click', closeOutlineModal);
+    document.getElementById('cancelOutlineBtn').addEventListener('click', closeOutlineModal);
+    document.getElementById('saveOutlineBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      const lines = outlineBatchInput.value.split('\n').map(l => l.trim()).filter(Boolean);
+      if (!lines.length) return showToast('大纲不能为空');
+      const oldMap = new Map(outline.sections.map(s => [s.title, s]));
+      const nextSections = lines.map((line, i) => {
+        let level = 2;
+        let title = line;
+        const hashMatch = line.match(/^(#{1,6})\s+(.+)$/);
+        if (hashMatch) {
+          level = clampLevel(hashMatch[1].length);
+          title = hashMatch[2].trim();
+        } else if (/^(第[一二三四五六七八九十]+章|[一二三四五六七八九十]+、|序言|导言|结语|附录)/.test(line)) {
+          level = 1;
+        }
+        const prev = oldMap.get(title);
+        return {
+          id: prev ? prev.id : `sec-${Date.now()}-${i}`,
+          level,
+          title,
+          note: prev ? (prev.note || '') : '',
+          raw: prev ? prev.raw : '',
+          polished: prev ? prev.polished : '',
+        };
+      });
+      outline.sections = nextSections;
+      if (!outline.sections.some(s => s.id === outline.activeId)) {
+        outline.activeId = outline.sections[0].id;
+      }
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      closeOutlineModal();
+      showToast(`已更新大纲（共 ${outline.sections.length} 节）`);
+    });
+
+    // Multi-file & Paste Outline Importer (.md / .txt / .docx)
+    const importModal = document.getElementById('importModal');
+    const importOutlineFiles = document.getElementById('importOutlineFiles');
+    const importBodyMode = document.getElementById('importBodyMode');
+    const pasteOutlineName = document.getElementById('pasteOutlineName');
+    const pasteOutlineText = document.getElementById('pasteOutlineText');
+
+    const closeImportModal = () => {
+      importModal.classList.remove('open');
+      importOutlineFiles.value = '';
+    };
+    document.getElementById('importOutlineBtn').addEventListener('click', () => {
+      pasteOutlineName.value = '';
+      pasteOutlineText.value = '';
+      importModal.classList.add('open');
+    });
+    document.getElementById('closeImportModal').addEventListener('click', closeImportModal);
+    document.getElementById('cancelImportBtn').addEventListener('click', closeImportModal);
+
+    function appendImportedBody(section, textLine, bodyMode) {
+      if (!section || !textLine || bodyMode === 'none') return;
+      const cleanLine = textLine.replace(/^>\s*/, '').trim();
+      if (!cleanLine) return;
+      if (bodyMode === 'note') {
+        section.note = (section.note ? section.note + '\n' : '') + cleanLine;
+      } else if (bodyMode === 'raw') {
+        section.raw = (section.raw ? section.raw + '\n\n' : '') + cleanLine;
+      }
+    }
+
+    function parseOutlineFromText(text, bodyMode = 'note') {
+      const lines = text.replace(/\r\n/g, '\n').split('\n');
+      const hasMdHeadings = lines.some(l => /^#{1,6}\s+/.test(l.trim()));
+      const sections = [];
+      let current = null;
+
+      if (hasMdHeadings) {
+        lines.forEach((rawLine, idx) => {
+          const line = rawLine.trim();
+          const hm = line.match(/^(#{1,6})\s+(.+)$/);
+          if (hm) {
+            const level = clampLevel(hm[1].length);
+            current = {
+              id: `imp-${Date.now()}-${idx}`,
+              level,
+              title: hm[2].trim(),
+              note: '',
+              raw: '',
+              polished: '',
+            };
+            sections.push(current);
+          } else if (current && line) {
+            appendImportedBody(current, line, bodyMode);
+          }
+        });
+      } else {
+        const l1Re = /^(序言|导言|前言|结语|附录$|第[一二三四五六七八九十0-9]+[章部篇]|[一二三四五六七八九十]+、)/;
+        const l2Re = /^(第[一二三四五六七八九十0-9]+节|附录[一二三四五六七八九十]+|[（(][一二三四五六七八九十]+[)）])/;
+        const numRe = /^(\d+(?:\.\d+)*)[\.、．\s]/;
+        const parenNumRe = /^[（(]\d+[)）]/;
+        const noteLinePattern = /^(说明|写作说明|提示|要点|内容说明|备注|要求)[：:]/;
+
+        const nonEmpty = lines.map(l => ({ indent: l.search(/\S/), text: l.trim() })).filter(x => x.text);
+
+        function detectHeadingLevel(t) {
+          if (noteLinePattern.test(t) || t.startsWith('>')) return 0;
+          if (t.length > 48 || /[。！？]$/.test(t)) return 0;
+          if (l1Re.test(t)) return 1;
+          if (l2Re.test(t)) return 2;
+          const nm = t.match(numRe);
+          if (nm) {
+            const depth = nm[1].split('.').filter(Boolean).length;
+            return clampLevel(depth === 1 ? 2 : depth);
+          }
+          if (parenNumRe.test(t)) return 3;
+          return 0;
+        }
+
+        const hasStructuredHeadings = nonEmpty.some(x => detectHeadingLevel(x.text) > 0);
+
+        if (hasStructuredHeadings) {
+          // If only numbered items like 1. 2. 3. exist without L1, promote top level to L1
+          const detectedLevels = nonEmpty.map(x => detectHeadingLevel(x.text)).filter(lv => lv > 0);
+          const minLv = Math.min(...detectedLevels);
+          const levelShift = minLv > 1 ? (minLv - 1) : 0;
+
+          nonEmpty.forEach((item, idx) => {
+            const t = item.text;
+            const lv = detectHeadingLevel(t);
+            if (lv > 0) {
+              current = {
+                id: `imp-${Date.now()}-${idx}`,
+                level: clampLevel(lv - levelShift),
+                title: t,
+                note: '',
+                raw: '',
+                polished: '',
+              };
+              sections.push(current);
+            } else if (current) {
+              // Any non-heading text right under a heading becomes that section's writing note (or raw)
+              appendImportedBody(current, t, bodyMode);
+            }
+          });
+        } else {
+          // Pure plain-line outline without markers: short lines are headings, indented/longer lines under them are notes
+          nonEmpty.forEach((item, idx) => {
+            const t = item.text;
+            const isShortHeading = t.length <= 28 && !/[。！？，；：]/.test(t);
+            if (isShortHeading || !current) {
+              const level = item.indent >= 4 ? 3 : (item.indent >= 2 ? 2 : 1);
+              current = {
+                id: `imp-${Date.now()}-${idx}`,
+                level,
+                title: t,
+                note: '',
+                raw: '',
+                polished: '',
+              };
+              sections.push(current);
+            } else {
+              appendImportedBody(current, t, bodyMode);
+            }
+          });
+        }
+      }
+
+      if (!sections.length) {
+        sections.push({
+          id: `imp-${Date.now()}-0`,
+          level: 1,
+          title: '第一节 正文',
+          note: bodyMode === 'note' ? text.trim() : '',
+          raw: bodyMode === 'raw' ? text.trim() : '',
+          polished: '',
+        });
+      }
+      return sections;
+    }
+
+    async function extractZipEntryText(arrayBuffer, targetFilename) {
+      const bytes = new Uint8Array(arrayBuffer);
+      const view = new DataView(arrayBuffer);
+      // Find End of Central Directory (0x06054b50)
+      let eocdOffset = -1;
+      for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      if (eocdOffset < 0) throw new Error('无效的 docx 文件');
+      const cdOffset = view.getUint32(eocdOffset + 16, true);
+      const cdCount = view.getUint16(eocdOffset + 10, true);
+      const decoder = new TextDecoder('utf-8');
+
+      let pos = cdOffset;
+      for (let i = 0; i < cdCount; i++) {
+        if (view.getUint32(pos, true) !== 0x02014b50) break;
+        const method = view.getUint16(pos + 10, true);
+        const compSize = view.getUint32(pos + 20, true);
+        const nameLen = view.getUint16(pos + 28, true);
+        const extraLen = view.getUint16(pos + 30, true);
+        const commentLen = view.getUint16(pos + 32, true);
+        const localHeaderOffset = view.getUint32(pos + 42, true);
+        const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+        pos += 46 + nameLen + extraLen + commentLen;
+
+        if (name === targetFilename) {
+          const lhNameLen = view.getUint16(localHeaderOffset + 26, true);
+          const lhExtraLen = view.getUint16(localHeaderOffset + 28, true);
+          const dataStart = localHeaderOffset + 30 + lhNameLen + lhExtraLen;
+          const compData = bytes.subarray(dataStart, dataStart + compSize);
+          if (method === 0) {
+            return decoder.decode(compData);
+          } else if (method === 8) {
+            const ds = new DecompressionStream('deflate-raw');
+            const stream = new Blob([compData]).stream().pipeThrough(ds);
+            return await new Response(stream).text();
+          }
+          throw new Error('不支持的压缩格式');
+        }
+      }
+      throw new Error('docx 中未找到 document.xml');
+    }
+
+    async function parseOutlineFromDocx(arrayBuffer, bodyMode = 'note') {
+      const xmlStr = await extractZipEntryText(arrayBuffer, 'word/document.xml');
+      const xmlDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+      const wNS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(wNS, 'p'));
+
+      const sections = [];
+      let current = null;
+      const chapterRe = /^(序言|导言|前言|结语|附录$|第[一二三四五六七八九十0-9]+[章部篇])/;
+      const sectionRe = /^(第[一二三四五六七八九十0-9]+节|附录[一二三四五六七八九十]+)/;
+
+      paragraphs.forEach((p, idx) => {
+        const textNodes = Array.from(p.getElementsByTagNameNS(wNS, 't'));
+        const text = textNodes.map(n => n.textContent || '').join('').trim();
+        if (!text || /\.{4,}/.test(text)) return;
+
+        const pStyleEl = p.getElementsByTagNameNS(wNS, 'pStyle')[0];
+        const style = pStyleEl ? (pStyleEl.getAttribute('w:val') || pStyleEl.getAttribute('val') || '') : '';
+        if (/toc/i.test(style)) return;
+
+        let headingLv = 0;
+        const hm = style.match(/^Heading([1-6])$/i) || style.match(/^([1-6])$/);
+        if (hm) {
+          headingLv = clampLevel(hm[1]);
+        } else if (chapterRe.test(text) && text.length <= 35) {
+          headingLv = 1;
+        } else if (sectionRe.test(text) && text.length <= 45) {
+          headingLv = 2;
+        }
+
+        if (headingLv > 0) {
+          current = {
+            id: `docx-${Date.now()}-${idx}`,
+            level: headingLv,
+            title: text,
+            note: '',
+            raw: '',
+            polished: '',
+          };
+          sections.push(current);
+        } else if (current) {
+          appendImportedBody(current, text, bodyMode);
+        }
+      });
+
+      if (!sections.length) {
+        const allText = paragraphs
+          .map(p => Array.from(p.getElementsByTagNameNS(wNS, 't')).map(n => n.textContent || '').join('').trim())
+          .filter(Boolean)
+          .join('\n');
+        return parseOutlineFromText(allText, bodyMode);
+      }
+      return sections;
+    }
+
+    importOutlineFiles.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const bodyMode = importBodyMode.value;
+      let importedCount = 0;
+
+      for (const file of files) {
+        try {
+          const baseName = file.name.replace(/\.(md|txt|docx)$/i, '');
+          let sections = [];
+          if (/\.docx$/i.test(file.name)) {
+            const buf = await file.arrayBuffer();
+            sections = await parseOutlineFromDocx(buf, bodyMode);
+          } else {
+            const txt = await file.text();
+            sections = parseOutlineFromText(txt, bodyMode);
+          }
+          const newOutline = {
+            id: `outline-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: baseName,
+            activeId: sections[0].id,
+            sections,
+          };
+          store.outlines.push(newOutline);
+          store.activeOutlineId = newOutline.id;
+          importedCount++;
+        } catch (err) {
+          showToast(`导入 ${file.name} 失败：${err.message}`);
+        }
+      }
+
+      if (importedCount > 0) {
+        saveState();
+        renderOutline();
+        renderActiveSection();
+        closeImportModal();
+        showToast(`成功导入 ${importedCount} 套大纲！`);
+      }
+    });
+
+    document.getElementById('confirmPasteOutlineBtn').addEventListener('click', () => {
+      const text = pasteOutlineText.value.trim();
+      if (!text) return showToast('请先粘贴大纲内容，或在上方选择文件导入');
+      const name = pasteOutlineName.value.trim() || `导入大纲 ${store.outlines.length + 1}`;
+      const sections = parseOutlineFromText(text, importBodyMode.value);
+      const newOutline = {
+        id: 'outline-' + Date.now(),
+        name,
+        activeId: sections[0].id,
+        sections,
+      };
+      store.outlines.push(newOutline);
+      store.activeOutlineId = newOutline.id;
+      saveState();
+      renderOutline();
+      renderActiveSection();
+      closeImportModal();
+      showToast(`已创建大纲「${name}」（共 ${sections.length} 节）`);
+    });
+
+    // API Modal
+    const apiModal = document.getElementById('apiModal');
+    const apiProvider = document.getElementById('apiProvider');
+    const baseUrlField = document.getElementById('baseUrlField');
+    const apiBaseUrl = document.getElementById('apiBaseUrl');
+    const apiKeyInput = document.getElementById('apiKeyInput');
+    const apiModelInput = document.getElementById('apiModelInput');
+    const modelHint = document.getElementById('modelHint');
+    const glossaryInput = document.getElementById('glossaryInput');
+    const customPromptInput = document.getElementById('customPromptInput');
+
+    function syncProviderFields() {
+      const isGemini = apiProvider.value === 'gemini';
+      baseUrlField.style.display = isGemini ? 'none' : 'block';
+      modelHint.textContent = isGemini
+        ? 'Gemini 常用：gemini-3.5-flash-lite（快、适合实时整理）。'
+        : '例如：deepseek-chat / qwen-plus / gpt-4o-mini / moonshot-v1-8k。';
+      if (isGemini && !apiModelInput.value.includes('gemini')) {
+        apiModelInput.value = 'gemini-3.5-flash-lite';
+      } else if (!isGemini && apiModelInput.value.includes('gemini')) {
+        apiModelInput.value = 'deepseek-chat';
+      }
+    }
+
+    apiProvider.addEventListener('change', syncProviderFields);
+
+    apiStatusBadge.addEventListener('click', () => {
+      apiProvider.value = apiConfig.provider || 'gemini';
+      apiBaseUrl.value = apiConfig.baseUrl || 'https://api.deepseek.com/v1';
+      apiKeyInput.value = apiConfig.apiKey || '';
+      apiModelInput.value = apiConfig.model || 'gemini-3.5-flash-lite';
+      glossaryInput.value = apiConfig.glossary || DEFAULT_GLOSSARY;
+      customPromptInput.value = apiConfig.customPrompt || '';
+      syncProviderFields();
+      apiModal.classList.add('open');
+    });
+
+    const closeApiModal = () => apiModal.classList.remove('open');
+    document.getElementById('closeApiModal').addEventListener('click', closeApiModal);
+    document.getElementById('cancelApiBtn').addEventListener('click', closeApiModal);
+    document.getElementById('saveApiBtn').addEventListener('click', () => {
+      apiConfig = {
+        provider: apiProvider.value,
+        baseUrl: apiBaseUrl.value.trim(),
+        apiKey: apiKeyInput.value.trim(),
+        model: apiModelInput.value.trim() || (apiProvider.value === 'gemini' ? 'gemini-3.5-flash-lite' : 'deepseek-chat'),
+        glossary: glossaryInput.value.trim() || DEFAULT_GLOSSARY,
+        customPrompt: customPromptInput.value.trim(),
+      };
+      saveApiConfig();
+      closeApiModal();
+      showToast('API 设置已保存到本地');
+    });
+
+    document.getElementById('exportRawBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      const scheme = outline.numbering || 'book';
+      const numbers = computeOutlineNumbers(outline.sections, scheme);
+      const parts = [];
+      outline.sections.forEach((s, i) => {
+        const prefix = '#'.repeat(clampLevel(s.level)) + ' ';
+        parts.push(prefix + getDisplayTitle(s, numbers[i], scheme));
+        const body = (s.raw || '').trim();
+        if (body) parts.push(body);
+      });
+      const blob = new Blob([parts.join('\n\n') + '\n'], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${outline.name}_口述原文_${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      showToast('已导出按大纲整理的纯口述原文 .md');
+    });
+
+    document.getElementById('exportBothBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      const scheme = outline.numbering || 'book';
+      const numbers = computeOutlineNumbers(outline.sections, scheme);
+      const parts = [];
+      outline.sections.forEach((s, i) => {
+        const prefix = '#'.repeat(clampLevel(s.level)) + ' ';
+        parts.push(prefix + getDisplayTitle(s, numbers[i], scheme));
+        if (s.raw && s.raw.trim()) {
+          parts.push('**【语音口述原文】**\n\n' + s.raw.trim());
+        }
+        if (s.polished && s.polished.trim()) {
+          parts.push('**【大模型整理成稿】**\n\n' + s.polished.trim());
+        }
+      });
+      const blob = new Blob([parts.join('\n\n') + '\n'], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${outline.name}_原文与成稿对照_${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      showToast('已导出原文+成稿对照文档');
+    });
+
+    // Export Markdown & JSON Backup
+    document.getElementById('exportMdBtn').addEventListener('click', () => {
+      const outline = getCurrentOutline();
+      const scheme = outline.numbering || 'book';
+      const numbers = computeOutlineNumbers(outline.sections, scheme);
+      const parts = [];
+      outline.sections.forEach((s, i) => {
+        const prefix = '#'.repeat(clampLevel(s.level)) + ' ';
+        parts.push(prefix + getDisplayTitle(s, numbers[i], scheme));
+        const body = (s.polished || s.raw || '').trim();
+        if (body) parts.push(body);
+      });
+      const blob = new Blob([parts.join('\n\n') + '\n'], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${outline.name}_成稿_${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      showToast('已导出完整 Markdown 文档');
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `全部大纲备份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast(`已备份全部 ${store.outlines.length} 套大纲`);
+    });
+
+    const importJsonFile = document.getElementById('importJsonFile');
+    document.getElementById('importJsonBtn').addEventListener('click', () => importJsonFile.click());
+    importJsonFile.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed && Array.isArray(parsed.outlines) && parsed.outlines.length) {
+            store = parsed;
+            saveState();
+            renderOutline();
+            renderActiveSection();
+            showToast(`已恢复全部 ${store.outlines.length} 套大纲`);
+          } else if (parsed && Array.isArray(parsed.sections) && parsed.sections.length) {
+            const newOutline = {
+              id: 'outline-' + Date.now(),
+              name: file.name.replace(/\.json$/i, ''),
+              activeId: parsed.activeId || parsed.sections[0].id,
+              sections: parsed.sections,
+            };
+            store.outlines.push(newOutline);
+            store.activeOutlineId = newOutline.id;
+            saveState();
+            renderOutline();
+            renderActiveSection();
+            showToast('已作为新大纲恢复');
+          }
+        } catch (err) {
+          showToast('备份文件格式不正确');
+        }
+      };
+      reader.readAsText(file);
+      importJsonFile.value = '';
+    });
+
+    // Init
+    renderApiBadge();
+    renderOutline();
+    renderActiveSection();
+  </script>
+</body>
+</html>
