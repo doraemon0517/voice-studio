@@ -1617,6 +1617,24 @@
     </div>
   </div>
 
+  <!-- Generic In-App Dialog (replaces window.prompt/confirm which iOS PWA blocks) -->
+  <div class="modal-backdrop" id="appDialogModal" style="z-index:200;">
+    <div class="modal" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 id="appDialogTitle">提示</h3>
+        <button class="icon-btn" id="appDialogClose" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="appDialogMsg" style="margin:0 0 12px;font-size:14px;color:var(--text);display:none;"></p>
+        <input type="text" id="appDialogInput" style="width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;outline:none;display:none;" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="appDialogCancel" type="button">取消</button>
+        <button class="btn btn-primary" id="appDialogOk" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+
   <div class="level-guides" id="levelGuides"></div>
   <div class="drop-indicator" id="dropIndicator"></div>
   <div class="drag-ghost" id="dragGhost"></div>
@@ -1794,6 +1812,71 @@
       el._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
 
+    // In-app Modal Dialogs (100% compatible with iOS Home Screen standalone PWA)
+    const appDialogModal = document.getElementById('appDialogModal');
+    const appDialogTitle = document.getElementById('appDialogTitle');
+    const appDialogMsg = document.getElementById('appDialogMsg');
+    const appDialogInput = document.getElementById('appDialogInput');
+    const appDialogOk = document.getElementById('appDialogOk');
+    const appDialogCancel = document.getElementById('appDialogCancel');
+    const appDialogClose = document.getElementById('appDialogClose');
+
+    function showInputDialog(title, defaultValue = '', placeholder = '') {
+      return new Promise((resolve) => {
+        appDialogTitle.textContent = title;
+        appDialogMsg.style.display = 'none';
+        appDialogInput.style.display = 'block';
+        appDialogInput.value = defaultValue;
+        appDialogInput.placeholder = placeholder;
+        appDialogOk.className = 'btn btn-primary';
+        appDialogOk.textContent = '确定';
+        appDialogModal.classList.add('open');
+        setTimeout(() => {
+          appDialogInput.focus();
+          appDialogInput.select();
+        }, 60);
+
+        const cleanup = (val) => {
+          appDialogModal.classList.remove('open');
+          appDialogOk.onclick = null;
+          appDialogCancel.onclick = null;
+          appDialogClose.onclick = null;
+          appDialogInput.onkeydown = null;
+          resolve(val);
+        };
+        appDialogOk.onclick = () => cleanup(appDialogInput.value);
+        appDialogCancel.onclick = () => cleanup(null);
+        appDialogClose.onclick = () => cleanup(null);
+        appDialogInput.onkeydown = (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); cleanup(appDialogInput.value); }
+          else if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+        };
+      });
+    }
+
+    function showConfirmDialog(title, message, danger = true) {
+      return new Promise((resolve) => {
+        appDialogTitle.textContent = title;
+        appDialogMsg.textContent = message;
+        appDialogMsg.style.display = 'block';
+        appDialogInput.style.display = 'none';
+        appDialogOk.className = danger ? 'btn btn-danger' : 'btn btn-primary';
+        appDialogOk.textContent = '确定';
+        appDialogModal.classList.add('open');
+
+        const cleanup = (ok) => {
+          appDialogModal.classList.remove('open');
+          appDialogOk.onclick = null;
+          appDialogCancel.onclick = null;
+          appDialogClose.onclick = null;
+          resolve(ok);
+        };
+        appDialogOk.onclick = () => cleanup(true);
+        appDialogCancel.onclick = () => cleanup(false);
+        appDialogClose.onclick = () => cleanup(false);
+      });
+    }
+
     function getActiveSection() {
       const outline = getCurrentOutline();
       return outline.sections.find(s => s.id === outline.activeId) || outline.sections[0];
@@ -1899,7 +1982,7 @@
       return !(sec.raw && sec.raw.trim()) && !(sec.polished && sec.polished.trim());
     }
 
-    function deleteOutlineNodeByIndex(idx) {
+    async function deleteOutlineNodeByIndex(idx) {
       const outline = getCurrentOutline();
       if (outline.sections.length <= 1) {
         showToast('至少需要保留一个大纲节点');
@@ -1908,9 +1991,8 @@
       const sec = outline.sections[idx];
       // If node has written content, confirm before deleting; if empty, delete instantly!
       if (!isSectionEmpty(sec)) {
-        if (!confirm(`「${sec.title}」里已有口述或整理内容，确定要删除吗？`)) {
-          return false;
-        }
+        const ok = await showConfirmDialog('确认删除章节', `「${sec.title}」里已有口述或整理内容，确定要删除吗？`);
+        if (!ok) return false;
       }
       outline.sections.splice(idx, 1);
       if (outline.activeId === sec.id) {
@@ -2437,7 +2519,8 @@
     document.getElementById('closeVaultModal').addEventListener('click', closeVault);
     document.getElementById('closeVaultBtn').addEventListener('click', closeVault);
     document.getElementById('clearVaultBtn').addEventListener('click', async () => {
-      if (!confirm('确定清空本地所有已保存的录音文件吗？')) return;
+      const ok = await showConfirmDialog('清空录音箱', '确定清空本地所有已保存的录音文件吗？');
+      if (!ok) return;
       const db = await openVaultDB();
       await new Promise((resolve, reject) => {
         const tx = db.transaction(VAULT_STORE, 'readwrite');
@@ -3325,16 +3408,17 @@
       showToast(`已切换到：${getCurrentOutline().name}`);
     });
 
-    document.getElementById('newOutlineBtn').addEventListener('click', () => {
-      const name = prompt('请输入新大纲名称：', `新大纲 ${store.outlines.length + 1}`);
+    document.getElementById('newOutlineBtn').addEventListener('click', async () => {
+      const name = await showInputDialog('新建大纲', `新大纲 ${store.outlines.length + 1}`, '请输入大纲名称');
       if (!name || !name.trim()) return;
       const newOutline = {
         id: 'outline-' + Date.now(),
         name: name.trim(),
+        numbering: 'book',
         activeId: 'sec-1',
         sections: [
-          { id: 'sec-1', level: 1, title: '第一部分 开篇', raw: '', polished: '' },
-          { id: 'sec-2', level: 2, title: '核心观点', raw: '', polished: '' },
+          { id: 'sec-1', level: 1, title: '开篇', note: '', raw: '', polished: '' },
+          { id: 'sec-2', level: 2, title: '核心观点', note: '', raw: '', polished: '' },
         ],
       };
       store.outlines.push(newOutline);
@@ -3345,9 +3429,9 @@
       showToast(`已新建大纲：${newOutline.name}`);
     });
 
-    document.getElementById('renameOutlineBtn').addEventListener('click', () => {
+    document.getElementById('renameOutlineBtn').addEventListener('click', async () => {
       const outline = getCurrentOutline();
-      const name = prompt('重命名当前大纲：', outline.name);
+      const name = await showInputDialog('重命名大纲', outline.name, '请输入新名称');
       if (!name || !name.trim()) return;
       outline.name = name.trim();
       saveState();
@@ -3355,13 +3439,14 @@
       showToast('已重命名');
     });
 
-    document.getElementById('deleteOutlineBtn').addEventListener('click', () => {
+    document.getElementById('deleteOutlineBtn').addEventListener('click', async () => {
       if (store.outlines.length <= 1) {
         showToast('至少需要保留一套大纲');
         return;
       }
       const outline = getCurrentOutline();
-      if (!confirm(`确定删除大纲「${outline.name}」及其所有内容吗？`)) return;
+      const ok = await showConfirmDialog('删除大纲', `确定删除大纲「${outline.name}」及其所有内容吗？`);
+      if (!ok) return;
       store.outlines = store.outlines.filter(o => o.id !== outline.id);
       store.activeOutlineId = store.outlines[0].id;
       saveState();
