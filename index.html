@@ -2794,30 +2794,35 @@
         voicedFrameCount = 0;
         recordStartTime = Date.now();
 
-        wavSourceNode = wavAudioCtx.createMediaStreamSource(stream);
-        wavProcessorNode = wavAudioCtx.createScriptProcessor(4096, 1, 1);
-        wavProcessorNode.onaudioprocess = (e) => {
-          if (!isRecording) return;
-          const input = e.inputBuffer.getChannelData(0);
-          const copy = new Float32Array(input.length);
-          copy.set(input);
-          wavPcmChunks.push(copy);
+        // Keep the audio graph attached to the reused stream so iOS Safari does not kill the mic track between recordings
+        if (!wavSourceNode || wavSourceNode.mediaStream !== stream) {
+          try { if (wavProcessorNode) wavProcessorNode.disconnect(); } catch (e) {}
+          try { if (wavSourceNode) wavSourceNode.disconnect(); } catch (e) {}
+          wavSourceNode = wavAudioCtx.createMediaStreamSource(stream);
+          wavProcessorNode = wavAudioCtx.createScriptProcessor(4096, 1, 1);
+          wavProcessorNode.onaudioprocess = (e) => {
+            if (!isRecording) return;
+            const input = e.inputBuffer.getChannelData(0);
+            const copy = new Float32Array(input.length);
+            copy.set(input);
+            wavPcmChunks.push(copy);
 
-          // Real-time voice activity check + visual VU meter
-          let sum = 0;
-          for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
-          const rms = Math.sqrt(sum / input.length);
-          updateVuMeter(rms);
-          if (rms > 0.012) {
-            voicedFrameCount++;
-            if (voicedFrameCount >= 2 && !hasDetectedSpeech) {
-              hasDetectedSpeech = true;
-              voiceInterimText.textContent = '正在收音（绿条跳动即正常录音，停止后自动留存原声）...';
+            // Real-time voice activity check + visual VU meter
+            let sum = 0;
+            for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+            const rms = Math.sqrt(sum / input.length);
+            updateVuMeter(rms);
+            if (rms > 0.012) {
+              voicedFrameCount++;
+              if (voicedFrameCount >= 2 && !hasDetectedSpeech) {
+                hasDetectedSpeech = true;
+                voiceInterimText.textContent = '正在收音（绿条跳动即正常录音，停止后自动留存原声）...';
+              }
             }
-          }
-        };
-        wavSourceNode.connect(wavProcessorNode);
-        wavProcessorNode.connect(wavAudioCtx.destination);
+          };
+          wavSourceNode.connect(wavProcessorNode);
+          wavProcessorNode.connect(wavAudioCtx.destination);
+        }
 
         isRecording = true;
         recordSeconds = 0;
@@ -2852,10 +2857,7 @@
       const targetSec = recordingTargetSec;
       wavPcmChunks = [];
 
-      try { if (wavProcessorNode) wavProcessorNode.disconnect(); } catch (e) {}
-      try { if (wavSourceNode) wavSourceNode.disconnect(); } catch (e) {}
-      wavProcessorNode = null;
-      wavSourceNode = null;
+      // Keep audio nodes attached and stream muted so iOS Safari does not revoke the track
       muteMicStream();
 
       // Only discard ultra-short (<3s) accidental silent taps; never discard recordings >= 3s!
