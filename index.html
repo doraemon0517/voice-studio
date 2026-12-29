@@ -2398,8 +2398,12 @@
           }
         }
       } catch (err) {
-        voiceInterimText.textContent = `转写失败：${err.message}`;
-        showToast(`录音转写失败：${err.message}`);
+        const isNetErr = /Load failed|Failed to fetch|NetworkError/i.test(String(err.message || err));
+        const friendly = isNetErr
+          ? '无法连接 Gemini 接口（请确认手机当前网络可访问 Google API）'
+          : err.message;
+        voiceInterimText.textContent = `转写失败：${friendly}`;
+        showToast(`转写失败：${friendly}`);
       }
     }
 
@@ -2413,12 +2417,17 @@
         return;
       }
       try {
-        recordingTargetSec = getActiveSection();
-        const stream = await getOrReuseMicStream();
+        // Must create/resume AudioContext synchronously inside user tap gesture for iOS Safari!
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!wavAudioCtx || wavAudioCtx.state === 'closed') {
           wavAudioCtx = new AudioCtx();
         }
+        if (wavAudioCtx.state === 'suspended') {
+          wavAudioCtx.resume().catch(() => {});
+        }
+
+        recordingTargetSec = getActiveSection();
+        const stream = await getOrReuseMicStream();
         if (wavAudioCtx.state === 'suspended') {
           await wavAudioCtx.resume();
         }
