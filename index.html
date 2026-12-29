@@ -932,6 +932,9 @@
     .mobile-view-tabs {
       display: none;
     }
+    .mobile-sec-bar {
+      display: none;
+    }
     .mobile-drawer-mask {
       display: none;
     }
@@ -1031,6 +1034,33 @@
         background: var(--brand-blue);
         border-color: var(--brand-blue);
         color: #fff;
+      }
+      .mobile-sec-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        background: #eef2fb;
+        border-bottom: 1px solid var(--border);
+      }
+      .mobile-sec-bar span {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--brand-blue);
+        flex-shrink: 0;
+      }
+      .mobile-sec-select {
+        flex: 1;
+        min-width: 0;
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid #c9d4ec;
+        background: #ffffff;
+        color: var(--text);
+        font-size: 15px;
+        font-weight: 600;
+        outline: none;
       }
 
       /* Workspace & Drawer */
@@ -1217,6 +1247,12 @@
       <button class="mobile-tab-btn active" data-mobile-mode="both" type="button">上中下同屏</button>
       <button class="mobile-tab-btn" data-mobile-mode="raw" type="button">口述屏</button>
       <button class="mobile-tab-btn" data-mobile-mode="polished" type="button">成稿屏</button>
+    </div>
+
+    <!-- Mobile Quick Section Picker -->
+    <div class="mobile-sec-bar" id="mobileSecBar">
+      <span>当前章节</span>
+      <select class="mobile-sec-select" id="mobileSectionSelect" title="快速选择要录哪一章哪一节"></select>
     </div>
 
     <!-- Main Workspace -->
@@ -1528,6 +1564,7 @@
     const outlinePane = document.getElementById('outlinePane');
     const outlineSelect = document.getElementById('outlineSelect');
     const numberingSelect = document.getElementById('numberingSelect');
+    const mobileSectionSelect = document.getElementById('mobileSectionSelect');
     const outlineList = document.getElementById('outlineList');
     const sectionLevelSelect = document.getElementById('sectionLevelSelect');
     const sectionTitleInput = document.getElementById('sectionTitleInput');
@@ -1821,6 +1858,20 @@
       numberingSelect.value = scheme;
       const numbers = computeOutlineNumbers(outline.sections, scheme);
       outlineList.innerHTML = '';
+      if (mobileSectionSelect) {
+        mobileSectionSelect.innerHTML = '';
+        outline.sections.forEach((sec, idx) => {
+          const lv = clampLevel(sec.level);
+          const opt = document.createElement('option');
+          opt.value = sec.id;
+          const indent = '\u00A0\u00A0'.repeat(Math.max(0, lv - 1));
+          const label = getDisplayTitle(sec, numbers[idx], scheme);
+          const mark = sec.polished.trim() ? ' ✓' : (sec.raw.trim() ? ' ●' : '');
+          opt.textContent = `${indent}${label}${mark}`;
+          if (sec.id === outline.activeId) opt.selected = true;
+          mobileSectionSelect.appendChild(opt);
+        });
+      }
       outline.sections.forEach((sec, idx) => {
         const lv = clampLevel(sec.level);
         const numPrefix = numbers[idx];
@@ -1907,9 +1958,9 @@
             }
           });
 
-          // Pointer-based drag: vertical = reorder, horizontal = indent/outdent level
+          // Pointer-based drag: desktop mouse only (never interfere with touch tap/scroll on mobile!)
           item.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0 || editingOutlineItemId) return;
+            if (e.pointerType !== 'mouse' || e.button !== 0 || editingOutlineItemId || isMobileViewport()) return;
             dragState = {
               fromIdx: idx,
               secId: sec.id,
@@ -2779,6 +2830,16 @@
     mobileTabBtns.forEach(btn => {
       btn.addEventListener('click', () => setMobileViewMode(btn.dataset.mobileMode));
     });
+
+    if (mobileSectionSelect) {
+      mobileSectionSelect.addEventListener('change', () => {
+        const outline = getCurrentOutline();
+        outline.activeId = mobileSectionSelect.value;
+        saveState();
+        renderOutline();
+        renderActiveSection();
+      });
+    }
 
     // On mobile, collapse sidebar drawer by default so editor is immediately visible
     if (isMobileViewport()) {
