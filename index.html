@@ -919,7 +919,7 @@
       display: none;
       align-items: center;
       justify-content: center;
-      z-index: 100;
+      z-index: 1100;
       padding: 20px;
     }
     .modal-backdrop.open { display: flex; }
@@ -996,6 +996,9 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+    .mobile-drawer-top {
+      display: none;
+    }
     .mobile-view-tabs {
       display: none;
     }
@@ -1076,7 +1079,10 @@
       }
 
       /* Fixed mobile header controls: View Tabs + Current Section Picker */
-      .mobile-view-tabs {
+      .mobile-drawer-top {
+      display: none;
+    }
+    .mobile-view-tabs {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 6px;
@@ -1145,8 +1151,8 @@
       .mobile-drawer-mask {
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.45);
-        z-index: 70;
+        background: rgba(15, 23, 42, 0.5);
+        z-index: 900;
       }
       .mobile-drawer-mask.open {
         display: block;
@@ -1156,15 +1162,28 @@
         top: 0;
         left: 0;
         bottom: 0;
-        width: 84vw;
-        max-width: 320px;
+        width: 85vw;
+        max-width: 330px;
         height: 100dvh;
         padding-top: env(safe-area-inset-top);
         padding-bottom: env(safe-area-inset-bottom);
-        z-index: 80;
-        box-shadow: 10px 0 30px rgba(15, 23, 42, 0.2);
+        z-index: 910;
+        box-shadow: 10px 0 30px rgba(15, 23, 42, 0.25);
         transform: translateX(0);
         transition: transform 0.22s ease;
+      }
+      .mobile-drawer-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 12px 6px;
+        border-bottom: 1px solid var(--border);
+        background: var(--surface);
+        flex-shrink: 0;
+      }
+      .mobile-drawer-top strong {
+        font-size: 14px;
+        color: var(--brand-blue);
       }
       .outline-switcher {
         flex-shrink: 0;
@@ -1344,6 +1363,10 @@
       <div class="mobile-drawer-mask" id="mobileDrawerMask"></div>
       <!-- Outline Sidebar -->
       <aside class="outline-pane" id="outlinePane">
+        <div class="mobile-drawer-top">
+          <strong>大纲与目录管理</strong>
+          <button class="icon-btn" id="closeDrawerBtn" type="button" title="收起大纲">✕</button>
+        </div>
         <div class="outline-switcher">
           <div class="outline-switcher-row">
             <select class="outline-select" id="outlineSelect" title="切换不同大纲"></select>
@@ -1628,7 +1651,7 @@
   </div>
 
   <!-- Generic In-App Dialog (replaces window.prompt/confirm which iOS PWA blocks) -->
-  <div class="modal-backdrop" id="appDialogModal" style="z-index:200;">
+  <div class="modal-backdrop" id="appDialogModal" style="z-index:1200;">
     <div class="modal" style="max-width:400px;">
       <div class="modal-header">
         <h3 id="appDialogTitle">提示</h3>
@@ -3344,7 +3367,9 @@
       }
     });
 
+    const workspaceEl = document.querySelector('.workspace');
     const mobileDrawerMask = document.getElementById('mobileDrawerMask');
+    const closeDrawerBtn = document.getElementById('closeDrawerBtn');
     const mobileMoreBtn = document.getElementById('mobileMoreBtn');
     const topbarRight = document.getElementById('topbarRight');
     const splitPanes = document.getElementById('splitPanes');
@@ -3354,7 +3379,20 @@
       return window.innerWidth <= 960;
     }
 
+    // Move drawer to document.body on mobile so iOS Safari overflow:auto on .workspace NEVER clips the top of the drawer!
+    function syncDrawerMount() {
+      if (isMobileViewport()) {
+        if (mobileDrawerMask.parentNode !== document.body) document.body.appendChild(mobileDrawerMask);
+        if (outlinePane.parentNode !== document.body) document.body.appendChild(outlinePane);
+      } else {
+        if (outlinePane.parentNode !== workspaceEl) workspaceEl.insertBefore(outlinePane, workspaceEl.firstChild);
+        if (mobileDrawerMask.parentNode !== workspaceEl) workspaceEl.insertBefore(mobileDrawerMask, workspaceEl.firstChild);
+        mobileDrawerMask.classList.remove('open');
+      }
+    }
+
     function setSidebarOpen(open) {
+      syncDrawerMount();
       outlinePane.classList.toggle('collapsed', !open);
       if (isMobileViewport()) {
         mobileDrawerMask.classList.toggle('open', open);
@@ -3369,6 +3407,9 @@
     });
 
     mobileDrawerMask.addEventListener('click', () => setSidebarOpen(false));
+    if (closeDrawerBtn) closeDrawerBtn.addEventListener('click', () => setSidebarOpen(false));
+    window.addEventListener('resize', syncDrawerMount);
+    syncDrawerMount();
 
     mobileMoreBtn.addEventListener('click', () => {
       const opened = topbarRight.classList.toggle('mobile-open');
