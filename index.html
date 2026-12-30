@@ -1396,7 +1396,7 @@
             <option value="simple">极简数字（01 / 1. / (1)）</option>
           </select>
         </div>
-        <div class="outline-hint">双击改名 · 拖拽上下排序/左右升降级 · Delete 删除</div>
+        <div class="outline-hint">双击改名 · 回车建同级 · 拖拽排序/升降级 · Delete 删除</div>
         <div class="outline-list" id="outlineList"></div>
         <div class="outline-footer">
           <button class="btn" id="exportJsonBtn" title="备份全部大纲与文稿">全部备份</button>
@@ -2280,15 +2280,28 @@
       renderActiveSection();
     });
 
-    // Global keyboard Delete / Backspace to delete active outline node when not typing in an input
+    // Global keyboard shortcuts for outline (when not typing in an input/textarea/modal):
+    // - Enter: create a new sibling node right below the active node
+    // - Delete / Backspace: delete the active node
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
       const activeEl = document.activeElement;
       const tag = activeEl ? activeEl.tagName : '';
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (activeEl && activeEl.isContentEditable)) {
         return;
       }
       if (document.querySelector('.modal-backdrop.open')) return;
+
+      if (e.key === 'Enter') {
+        const cur = getActiveSection();
+        if (!cur) return;
+        e.preventDefault();
+        const lv = clampLevel(cur.level);
+        const defaultName = lv === 1 ? '新章节' : (lv === 2 ? '新小节' : `新要点（L${lv}）`);
+        addOutlineNode(lv, defaultName);
+        return;
+      }
+
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
       const outline = getCurrentOutline();
       const idx = outline.sections.findIndex(s => s.id === outline.activeId);
       if (idx >= 0) {
